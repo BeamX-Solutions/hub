@@ -37,18 +37,37 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 
 ## Deploying (Vercel + Supabase)
 
-1. Create a new Supabase project. Copy the **Transaction pooler** connection string (port 6543).
-2. Run the schema against it once: put that string in `.env.local` as `DATABASE_URL`, remove `DB_MAX_CONNECTIONS`, then `npm run db:setup`.
-3. Create the first admin: `npm run create-admin -- you@beamxsolutions.com "Your Name"`. Set `SITE_URL=https://relay.beamxsolutions.com` first so the printed link points at production.
-4. Create a Vercel project from this repo and set these environment variables:
+1. Create a new Supabase project in a region near your users (e.g. `eu-west`). Copy the **Transaction pooler** connection string (port 6543).
+2. In Supabase, **turn off the Data API** (Project Settings → Data API). Relay connects to Postgres directly and doesn't use it. If it stays on, Supabase's public anon key can read any table that doesn't have row-level security.
+3. Apply the schema and create the first admin from your machine. Put the production values in front of each command instead of editing `.env.local`. Values given this way override the file, so your local setup keeps pointing at the local database:
+
+   ```bash
+   DATABASE_URL='postgres://…:6543/postgres' npm run db:setup
+   DATABASE_URL='postgres://…:6543/postgres' SITE_URL=https://relay.beamxsolutions.com \
+     npm run create-admin -- you@beamxsolutions.com "Your Name"
+   ```
+
+   Keep the printed link. It works for 3 days, once the domain is live.
+4. In Resend, add `beamxsolutions.com`, create the DNS records it lists, and wait until it shows **Verified**. Then create an API key.
+5. Create a Vercel project from this repo and set these environment variables:
    - `DATABASE_URL`: the Supabase pooler string
    - `SITE_URL`: `https://relay.beamxsolutions.com`
-   - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`)
-   - `RESEND_API_KEY` and `EMAIL_FROM`, with `beamxsolutions.com` verified in Resend
+   - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`). Don't reuse your local one.
+   - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Relay <relay@beamxsolutions.com>`)
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
-5. Add the domain `relay.beamxsolutions.com` in Vercel and create the CNAME record it asks for at your DNS provider.
 
-`npm run db:setup` is safe to run again after pulling schema changes.
+   Don't set `DB_MAX_CONNECTIONS`, which is only for the local database. Set the Vercel function region (Settings → Functions) to match the Supabase region.
+6. Add the domain `relay.beamxsolutions.com` in Vercel and create the CNAME record it asks for at your DNS provider.
+7. Smoke test:
+   1. Open the admin link and set your password.
+   2. Invite a teammate and confirm the email arrives (check spam too).
+   3. Create a test client and invite a second address of yours as its client user.
+   4. As the client, open a request.
+   5. As staff, reply, add an internal note and change the status. Check that the client sees the reply and the new status but never the note.
+   6. Try forgot-password.
+   7. Archive the test client when you're done.
+
+`db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 
 ## Project layout
 
