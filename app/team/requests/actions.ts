@@ -1,0 +1,134 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { logActivity } from '@/lib/activity';
+import { requireStaff } from '@/lib/auth';
+import { getClient, getProject } from '@/lib/clients';
+import { excerpt, sendMail } from '@/lib/email';
+import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { requestStatusLabel } from '@/lib/labels';
+import { clientEmails, userEmail } from '@/lib/notify';
+import { addComment, createRequest, getRequest, setRequestStatus, updateRequestDetails } from '@/lib/requests';
+import { createTask } from '@/lib/tasks';
+import { firstError, v } from '@/lib/validation';
+
+/** Staff logging a request on a client's behalf (e.g. after a phone call or WhatsApp message). */
+export async function createRequestAsStaff(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const parsed = z.object({ title: v.title, body: v.body, priority: v.priority }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  const clientId = intOrNull(form, 'clientId');
+  const client = clientId ? await getClient(clientId) : null;
+  if (!client) return fail('Choose which client this is for.');
+  let projectId = intOrNull(form, 'projectId');
+  if (projectId && (await getProject(projectId))?.client_id !== client.id) projectId = null;
+
+  const id = await createRequest({ clientId: client.id, projectId, ...parsed.data, createdBy: me.id });
+  await logActivity({ clientId: client.id, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
+  if (form.get('notify') === 'on') {
+    await sendMail({
+      to: await clientEmails(client.id),
+      subject: `[Relay] We've logged your request: ${parsed.data.title}`,
+      heading: parsed.data.title,
+      lines: [`${me.name} at BeamX logged this request for ${client.name}. You can follow progress and reply in Relay.`, excerpt(parsed.data.body)].filter(Boolean),
+      action: { label: 'View request', path: `/portal/requests/${id}` },
+    });
+  }
+  redirect(`/team/requests/${id}`);
+}
+
+export async function teamComment(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const req = await getRequest(Number(form.get('requestId')));
+  if (!req) return fail('That request no longer exists.');
+  const body = v.comment.safeParse(form.get('body'));
+  if (!body.success) return fail(firstError(body.error));
+  const internal = form.get('internal') === 'on';
+  await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal });
+
+  // Optionally move the request on in the same step ("Reply and mark as waiting on client", etc.).
+  const next = v.requestStatus.safeParse(form.get('status'));
+  if (next.success && next.data !== req.status) await changeStatus(req.id, req.client_id, req.title, next.data, me.id, !internal);
+
+  if (!internal) {
+    await sendMail({
+      to: await clientEmails(req.client_id),
+      subject: `[Relay] New reply on: ${req.title}`,
+      heading: `${me.name} replied`,
+      lines: [excerpt(body.data)],
+      action: { label: 'Open the conversation', path: `/portal/requests/${req.id}` },
+    });
+  }
+  revalidatePath(`/team/requests/${req.id}`);
+  return success(internal ? 'Internal note added. The client cannot see it.' : 'Reply sent to the client.');
+}
+
+async function changeStatus(id: number, clientId: number, title: string, status: z.infer<typeof v.requestStatus>, actorId: number, quiet: boolean) {
+  await setRequestStatus(id, status);
+  await logActivity({
+    clientId, actorId, kind: 'request_status', requestId: id, clientVisible: true,
+    summary: `${title}: marked ${requestStatusLabel[status].toLowerCase()}`,
+  });
+  // A reply already emails the client, so only email for a bare status change.
+  if (!quiet) {
+    await sendMail({
+      to: await clientEmails(clientId),
+      subject: `[Relay] ${title}: ${requestStatusLabel[status]}`,
+      heading: title,
+      lines: [`This request is now: ${requestStatusLabel[status]}.`],
+      action: { label: 'View request', path: `/portal/requests/${id}` },
+    });
+  }
+}
+
+export async function setStatus(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const req = await getRequest(Number(form.get('requestId')));
+  if (!req) return fail('That request no longer exists.');
+  const status = v.requestStatus.safeParse(form.get('status'));
+  if (!status.success) return fail(firstError(status.error));
+  if (status.data !== req.status) await changeStatus(req.id, req.client_id, req.title, status.data, me.id, false);
+  revalidatePath(`/team/requests/${req.id}`);
+  return success('Status updated.');
+}
+
+export async function updateDetails(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const req = await getRequest(Number(form.get('requestId')));
+  if (!req) return fail('That request no longer exists.');
+  const priority = v.priority.safeParse(form.get('priority'));
+  if (!priority.success) return fail(firstError(priority.error));
+  let projectId = intOrNull(form, 'projectId');
+  if (projectId && (await getProject(projectId))?.client_id !== req.client_id) projectId = null;
+  await updateRequestDetails(req.id, { priority: priority.data, projectId });
+  revalidatePath(`/team/requests/${req.id}`);
+  return success('Saved.');
+}
+
+/** Turns (part of) a request into a task on the board. Accepts a new request automatically. */
+export async function taskFromRequest(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const req = await getRequest(Number(form.get('requestId')));
+  if (!req) return fail('That request no longer exists.');
+  const parsed = z.object({ title: v.title, dueOn: v.dueOn }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  const assigneeId = intOrNull(form, 'assigneeId');
+
+  const taskId = await createTask({
+    title: parsed.data.title, description: '', status: 'todo', priority: req.priority, assigneeId,
+    clientId: req.client_id, requestId: req.id, dueOn: parsed.data.dueOn, showToClient: true, createdBy: me.id,
+  });
+  if (req.status === 'new') await changeStatus(req.id, req.client_id, req.title, 'accepted', me.id, false);
+  if (assigneeId && assigneeId !== me.id) {
+    await sendMail({
+      to: (await userEmail(assigneeId)) ?? [],
+      subject: `[Relay] Assigned to you: ${parsed.data.title}`,
+      heading: parsed.data.title,
+      lines: [`${me.name} assigned you a task for ${req.client_name}.`],
+      action: { label: 'Open task', path: `/team/tasks/${taskId}` },
+    });
+  }
+  revalidatePath(`/team/requests/${req.id}`);
+  return success('Task added to the board.');
+}

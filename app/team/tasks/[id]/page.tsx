@@ -1,0 +1,56 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ActionForm, ConfirmButton, QuickForm, SubmitButton } from '@/components/forms';
+import { PageHead, TaskStatusBadge } from '@/components/ui';
+import { clientOptions } from '@/lib/clients';
+import { fmtDateTime } from '@/lib/format';
+import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
+import { listRequestsForTeam } from '@/lib/requests';
+import { getTask } from '@/lib/tasks';
+import { listStaff } from '@/lib/users';
+import { deleteTaskAction, updateTaskAction } from '../actions';
+import { TaskFields } from '../TaskFields';
+
+export default async function TaskPage({ params }: { params: Promise<{ id: string }> }) {
+  const id = Number((await params).id);
+  const task = Number.isInteger(id) ? await getTask(id) : null;
+  if (!task) notFound();
+  const [staff, clients, openRequests] = await Promise.all([listStaff(), clientOptions(), listRequestsForTeam({ statuses: OPEN_REQUEST_STATUSES })]);
+  // Keep the task's current request in the list even if it has since been closed.
+  const requests = task.request_id && !openRequests.some((r) => r.id === task.request_id)
+    ? [{ id: task.request_id, title: task.request_title ?? 'Request', client_name: task.client_name ?? '' }, ...openRequests]
+    : openRequests;
+  // Keep a paused assignee selectable so saving does not silently unassign them.
+  const staffOptions = staff.filter((s) => s.active || s.id === task.assignee_id);
+
+  return (
+    <>
+      <PageHead
+        title={task.title}
+        crumbs={<><Link href="/team/tasks">Tasks</Link> / #{task.id}</>}
+        sub={<>
+          Created by {task.creator_name ?? 'a former user'} · {fmtDateTime(task.created_at)}
+          {task.completed_at && <> · finished by {task.completer_name ?? 'a former user'} {fmtDateTime(task.completed_at)}</>}
+        </>}
+      >
+        <TaskStatusBadge status={task.status} />
+      </PageHead>
+      <div className="card" style={{ maxWidth: 820 }}>
+        <div className="card__body">
+          <ActionForm action={updateTaskAction} reset={false}>
+            <input type="hidden" name="id" value={task.id} />
+            <TaskFields task={task} staff={staffOptions} clients={clients} requests={requests} />
+            <div><SubmitButton pending="Saving…">Save changes</SubmitButton></div>
+          </ActionForm>
+        </div>
+      </div>
+      <div style={{ marginTop: 16, maxWidth: 820 }} className="row row--between">
+        {task.request_id ? <Link href={`/team/requests/${task.request_id}`}>Open request #{task.request_id}</Link> : <span />}
+        <QuickForm action={deleteTaskAction}>
+          <input type="hidden" name="id" value={task.id} />
+          <ConfirmButton confirm="Delete this task for good?">Delete task</ConfirmButton>
+        </QuickForm>
+      </div>
+    </>
+  );
+}

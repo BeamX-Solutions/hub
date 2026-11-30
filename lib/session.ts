@@ -1,0 +1,60 @@
+// Signed, expiring session cookie. Web Crypto only, so it runs in middleware as well as on the server.
+// Middleware can only check the signature; lib/auth.ts also checks the account in the database.
+//
+// Token: kind.userId.epoch.expires.signature
+//   kind is "staff" or "client" and lets middleware send people to the right side of the app.
+//   epoch must match the user's session_epoch, so bumping it signs that person out everywhere.
+
+export const SESSION_COOKIE = 'relay_session';
+export const SESSION_HOURS = 24 * 7;
+
+export type Kind = 'staff' | 'client';
+export type Token = { kind: Kind; uid: number; epoch: number; expires: number };
+
+const enc = new TextEncoder();
+const secret = () => process.env.SESSION_SECRET ?? '';
+
+/** Relay refuses to sign anyone in until a long SESSION_SECRET is set. */
+export const sessionConfigured = () => secret().length >= 32;
+
+async function sign(value: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(`relay-session\n${secret()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(value)));
+  return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Compares two strings without leaking where they differ through timing. */
+export function safeEqual(a: string, b: string): boolean {
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
+export async function createSession(t: Omit<Token, 'expires'>): Promise<string> {
+  if (!sessionConfigured()) throw new Error('SESSION_SECRET is not set (needs at least 32 characters).');
+  const payload = `${t.kind}.${t.uid}.${t.epoch}.${Date.now() + SESSION_HOURS * 3600_000}`;
+  return `${payload}.${await sign(payload)}`;
+}
+
+/** Checks the signature and expiry only. Returns the token's contents, or null. */
+export async function readSession(token: string | undefined): Promise<Token | null> {
+  if (!token || !sessionConfigured()) return null;
+  const parts = token.split('.');
+  if (parts.length !== 5) return null;
+  const [kind, uid, epoch, expires, sig] = parts;
+  if ((kind !== 'staff' && kind !== 'client') || !/^\d+$/.test(uid) || !/^\d+$/.test(epoch)) return null;
+  if (!(Number(expires) > Date.now())) return null;
+  if (!safeEqual(sig, await sign(parts.slice(0, 4).join('.')))) return null;
+  return { kind, uid: Number(uid), epoch: Number(epoch), expires: Number(expires) };
+}
+
+/** Home page for each side of the app. */
+export const homeFor = (kind: Kind) => (kind === 'staff' ? '/team' : '/portal');
+
+/** Only allow returning to a page on the person's own side of the app after login. */
+export function safeNext(next: unknown, kind: Kind): string {
+  const home = homeFor(kind);
+  if (typeof next !== 'string' || !/^\/[\w\-/]*(\?[\w=&%-]*)?$/.test(next)) return home;
+  return next === home || next.startsWith(`${home}/`) || next.startsWith(`${home}?`) ? next : home;
+}

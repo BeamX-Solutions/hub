@@ -1,0 +1,126 @@
+-- Relay: BeamX client portal and internal workspace (Phase 1)
+-- Safe to run more than once.
+
+-- Clients we work for.
+create table if not exists clients (
+  id            serial primary key,
+  name          text not null,
+  contact_name  text,
+  contact_email text,
+  phone         text,
+  website       text,
+  notes         text,                         -- internal only, never shown to the client
+  status        text not null default 'active' check (status in ('active', 'paused', 'archived')),
+  created_at    timestamptz not null default now()
+);
+
+-- Sites, apps and other things we look after for a client.
+create table if not exists projects (
+  id          serial primary key,
+  client_id   int not null references clients(id) on delete cascade,
+  name        text not null,
+  url         text,
+  hosting     text,                           -- e.g. "Vercel + Supabase", "cPanel on Truehost"
+  repo_url    text,
+  notes       text,                           -- internal only
+  status      text not null default 'active' check (status in ('active', 'archived')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists projects_client on projects (client_id);
+
+-- Everyone who can sign in. Staff have no client; client users always belong to exactly one client.
+create table if not exists users (
+  id             serial primary key,
+  email          text not null,
+  name           text not null,
+  kind           text not null check (kind in ('staff', 'client')),
+  role           text not null check (role in ('admin', 'staff', 'client_admin', 'client_member')),
+  client_id      int references clients(id) on delete cascade,
+  password_hash  text,                        -- null until they accept their invite
+  active         boolean not null default true,
+  session_epoch  int not null default 0,      -- bump to sign this person out everywhere
+  last_login_at  timestamptz,
+  created_at     timestamptz not null default now(),
+  check ((kind = 'staff' and client_id is null and role in ('admin', 'staff'))
+      or (kind = 'client' and client_id is not null and role in ('client_admin', 'client_member')))
+);
+create unique index if not exists users_email on users (lower(email));
+create index if not exists users_client on users (client_id);
+
+-- One-time links for accepting an invite or resetting a password. Only a hash of the token is stored.
+create table if not exists password_tokens (
+  token_hash  text primary key,
+  user_id     int not null references users(id) on delete cascade,
+  purpose     text not null check (purpose in ('invite', 'reset')),
+  expires_at  timestamptz not null,
+  used_at     timestamptz,
+  created_at  timestamptz not null default now()
+);
+create index if not exists password_tokens_user on password_tokens (user_id);
+
+-- Something a client (or staff on their behalf) wants done.
+create table if not exists requests (
+  id           serial primary key,
+  client_id    int not null references clients(id) on delete cascade,
+  project_id   int references projects(id) on delete set null,
+  title        text not null,
+  body         text not null default '',
+  status       text not null default 'new'
+               check (status in ('new', 'accepted', 'in_progress', 'awaiting_client', 'done', 'declined')),
+  priority     text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
+  created_by   int references users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  closed_at    timestamptz
+);
+create index if not exists requests_client on requests (client_id, status);
+create index if not exists requests_status on requests (status, updated_at desc);
+
+-- The conversation on a request. Internal comments are visible to staff only.
+create table if not exists request_comments (
+  id          serial primary key,
+  request_id  int not null references requests(id) on delete cascade,
+  author_id   int references users(id) on delete set null,
+  body        text not null,
+  internal    boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+create index if not exists request_comments_request on request_comments (request_id, created_at);
+
+-- Team work items: from a client request, for a client, or purely internal (backlog, to-dos).
+create table if not exists tasks (
+  id              serial primary key,
+  title           text not null,
+  description     text not null default '',
+  status          text not null default 'todo' check (status in ('backlog', 'todo', 'in_progress', 'review', 'done')),
+  priority        text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
+  assignee_id     int references users(id) on delete set null,
+  client_id       int references clients(id) on delete cascade,
+  request_id      int references requests(id) on delete set null,
+  due_on          date,
+  show_to_client  boolean not null default true,  -- when done, list it in the client's activity log
+  created_by      int references users(id) on delete set null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
+  completed_at    timestamptz,
+  completed_by    int references users(id) on delete set null
+);
+create index if not exists tasks_status on tasks (status, due_on);
+create index if not exists tasks_assignee on tasks (assignee_id, status);
+create index if not exists tasks_client on tasks (client_id);
+create index if not exists tasks_request on tasks (request_id);
+
+-- A timeline of what happened. client_visible entries form the client's "work done" log.
+create table if not exists activity (
+  id              serial primary key,
+  client_id       int references clients(id) on delete cascade,
+  actor_id        int references users(id) on delete set null,
+  kind            text not null,              -- request_created, request_status, task_done, work_logged, ...
+  summary         text not null,
+  request_id      int references requests(id) on delete set null,
+  task_id         int references tasks(id) on delete set null,
+  client_visible  boolean not null default false,
+  created_at      timestamptz not null default now()
+);
+create index if not exists activity_client on activity (client_id, created_at desc);
+create index if not exists activity_recent on activity (created_at desc);

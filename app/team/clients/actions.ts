@@ -1,0 +1,83 @@
+'use server';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { logActivity } from '@/lib/activity';
+import { requireStaff } from '@/lib/auth';
+import { createClient, createProject, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
+import { fail, success, type FormState } from '@/lib/forms';
+import { firstError, v } from '@/lib/validation';
+
+const clientSchema = z.object({
+  name: v.name,
+  contact_name: v.optionalText(80),
+  contact_email: z.union([z.literal('').transform(() => null), v.email], { message: 'Enter a valid contact email, or leave it blank.' }),
+  phone: v.optionalText(40),
+  website: v.optionalUrl,
+  notes: v.optionalText(5000),
+});
+
+export async function createClientAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const parsed = clientSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  const id = await createClient(parsed.data);
+  await logActivity({ clientId: id, actorId: me.id, kind: 'client_created', summary: `${parsed.data.name} added to Relay` });
+  redirect(`/team/clients/${id}`);
+}
+
+export async function updateClientAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const client = await getClient(Number(form.get('id')));
+  if (!client) return fail('That client no longer exists.');
+  const parsed = clientSchema.extend({ status: z.enum(['active', 'paused', 'archived']) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  await updateClient(client.id, parsed.data);
+  revalidatePath(`/team/clients/${client.id}`);
+  return success(parsed.data.status === 'archived' && client.status !== 'archived'
+    ? 'Saved. This client is archived, so their users can no longer sign in.'
+    : 'Saved.');
+}
+
+const projectSchema = z.object({
+  name: v.name,
+  url: v.optionalUrl,
+  hosting: v.optionalText(120),
+  repo_url: v.optionalUrl,
+  notes: v.optionalText(5000),
+});
+
+export async function createProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const client = await getClient(Number(form.get('clientId')));
+  if (!client) return fail('That client no longer exists.');
+  const parsed = projectSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  await createProject(client.id, parsed.data);
+  revalidatePath(`/team/clients/${client.id}`);
+  return success(`${parsed.data.name} added.`);
+}
+
+export async function updateProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const project = await getProject(Number(form.get('id')));
+  if (!project) return fail('That project no longer exists.');
+  const parsed = projectSchema.extend({ status: z.enum(['active', 'archived']) }).safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail(firstError(parsed.error));
+  await updateProject(project.id, parsed.data);
+  revalidatePath(`/team/clients/${project.client_id}`);
+  return success('Project saved.');
+}
+
+/** Records work that did not come through a task (e.g. "Renewed SSL", "Monthly backup checked"). */
+export async function logWork(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const client = await getClient(Number(form.get('clientId')));
+  if (!client) return fail('That client no longer exists.');
+  const summary = z.string().trim().min(3, 'Describe what was done.').max(300, 'Keep it under 300 characters.').safeParse(form.get('summary'));
+  if (!summary.success) return fail(firstError(summary.error));
+  const visible = form.get('visible') === 'on';
+  await logActivity({ clientId: client.id, actorId: me.id, kind: 'work_logged', summary: summary.data, clientVisible: visible });
+  revalidatePath(`/team/clients/${client.id}`);
+  return success(visible ? 'Logged. The client can see it in their work log.' : 'Logged for the team only.');
+}

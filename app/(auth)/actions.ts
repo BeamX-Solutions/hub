@@ -1,0 +1,81 @@
+'use server';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { endSession, getSession, startSession } from '@/lib/auth';
+import { sendMail } from '@/lib/email';
+import { fail, success, type FormState } from '@/lib/forms';
+import { homeFor, safeNext, sessionConfigured } from '@/lib/session';
+import {
+  MIN_PASSWORD, TOKEN_DAYS, findLogin, getUser, getUserByEmail, issueToken, redeemToken, setPassword,
+} from '@/lib/users';
+import { siteUrl } from '@/lib/config';
+
+const slow = () => new Promise((r) => setTimeout(r, 700)); // slows down password guessing
+
+export async function login(_prev: FormState, form: FormData): Promise<FormState> {
+  if (!sessionConfigured()) return fail('Relay is not configured yet: SESSION_SECRET is missing.');
+  const email = String(form.get('email') ?? '').trim();
+  const password = String(form.get('password') ?? '');
+  const user = email && password ? await findLogin(email, password).catch((e) => { console.error('login failed', e); return null; }) : null;
+  if (!user) {
+    await slow();
+    return fail('That email and password do not match. Please try again.');
+  }
+  await startSession(user);
+  redirect(safeNext(form.get('next'), user.kind));
+}
+
+export async function logout() {
+  await endSession();
+  redirect('/login');
+}
+
+const password = z.string().min(MIN_PASSWORD, `Use at least ${MIN_PASSWORD} characters.`).max(200, 'That password is too long.');
+
+export async function setPasswordFromLink(_prev: FormState, form: FormData): Promise<FormState> {
+  const p = password.safeParse(form.get('password'));
+  if (!p.success) return fail(p.error.issues[0].message);
+  if (p.data !== form.get('confirm')) return fail('The two passwords do not match.');
+  const user = await redeemToken(String(form.get('token') ?? ''), p.data);
+  if (!user) return fail('This link has expired or has already been used. Ask for a new one.');
+  await startSession(user);
+  redirect(homeFor(user.kind));
+}
+
+export async function requestReset(_prev: FormState, form: FormData): Promise<FormState> {
+  const email = String(form.get('email') ?? '').trim();
+  if (!z.email().safeParse(email).success) return fail('Enter the email address you sign in with.');
+  const user = await getUserByEmail(email).catch(() => null);
+  if (user && user.active) {
+    const token = await issueToken(user.id, user.has_password ? 'reset' : 'invite');
+    await sendMail({
+      to: user.email,
+      subject: 'Reset your Relay password',
+      heading: `Hi ${user.name.split(' ')[0]},`,
+      lines: [
+        'Someone (hopefully you) asked to reset your Relay password.',
+        `This link works once and expires in ${TOKEN_DAYS.reset * 24} hours. If you did not ask for it, you can ignore this email.`,
+      ],
+      action: { label: 'Choose a new password', path: `/set-password?token=${token}` },
+    });
+    if (!process.env.RESEND_API_KEY) console.info(`[reset link] ${siteUrl}/set-password?token=${token}`);
+  } else {
+    await slow();
+  }
+  // Same answer either way, so this form cannot be used to find out who has an account.
+  return success('If that email has a Relay account, a reset link is on its way. Check your inbox.');
+}
+
+export async function changeOwnPassword(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await getSession();
+  if (!me) return fail('Please sign in again.');
+  const check = await findLogin(me.email, String(form.get('current') ?? ''));
+  if (!check) { await slow(); return fail('Your current password is not right.'); }
+  const p = password.safeParse(form.get('password'));
+  if (!p.success) return fail(p.error.issues[0].message);
+  if (p.data !== form.get('confirm')) return fail('The two new passwords do not match.');
+  await setPassword(me.id, p.data);
+  const fresh = await getUser(me.id);
+  if (fresh) await startSession(fresh); // stay signed in here; other devices are signed out
+  return success('Password changed. Any other devices you were signed in on have been signed out.');
+}
