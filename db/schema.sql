@@ -124,3 +124,16 @@ create table if not exists activity (
 );
 create index if not exists activity_client on activity (client_id, created_at desc);
 create index if not exists activity_recent on activity (created_at desc);
+
+-- Row-level security on every table, with no policies. Supabase's Data API (the anon and
+-- authenticated roles) then sees no rows even if the API is switched on. Hub is not affected:
+-- it connects as the tables' owner (postgres, which also has BYPASSRLS), and RLS doesn't apply
+-- to owners unless forced. New tables must be added here too. Safe to re-run.
+alter table clients          enable row level security;
+alter table projects         enable row level security;
+alter table users            enable row level security;
+alter table password_tokens  enable row level security;
+alter table requests         enable row level security;
+alter table request_comments enable row level security;
+alter table tasks            enable row level security;
+alter table activity         enable row level security;
