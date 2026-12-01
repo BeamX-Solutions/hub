@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconClients, IconDashboard, IconPerson, IconRenewals, IconRequests, IconTasks, IconTime, IconVault } from './icons';
+import { IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
@@ -26,6 +26,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
           <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
           <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>
+          <NavLink href="/team/invoices"><span className="nav-link__label"><IconInvoice />Invoices</span></NavLink>
           <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
@@ -33,6 +34,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
             <>
               <div className="nav-section">Admins only</div>
               <NavLink href="/team/people"><span className="nav-link__label"><IconPerson />Team members</span></NavLink>
+              <NavLink href="/team/settings"><span className="nav-link__label"><IconSettings />Settings</span></NavLink>
             </>
           )}
         </nav>

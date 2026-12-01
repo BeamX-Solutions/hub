@@ -271,3 +271,62 @@ create table if not exists time_timers (
 
 alter table time_entries  enable row level security;
 alter table time_timers   enable row level security;
+
+-- ---- Phase 2: invoices ----
+-- Business details printed on invoices, and the invoice counter. Edited by admins in Hub (/team/settings).
+create table if not exists settings (
+  key    text primary key,
+  value  text not null
+);
+
+-- Invoices are fixed-price line items. number is assigned when the invoice is created (INV-117, INV-118…).
+-- Totals are stored so a sent invoice never changes if item rules change later.
+create table if not exists invoices (
+  id           serial primary key,
+  number       text not null unique,
+  client_id    int not null references clients(id) on delete restrict,
+  status       text not null default 'draft' check (status in ('draft', 'sent', 'paid', 'void')),
+  issued_on    date not null,
+  due_on       date not null,
+  terms        text not null default 'Due on Receipt',
+  notes        text,
+  conditions   text,
+  subtotal     numeric(14, 2) not null default 0,
+  total        numeric(14, 2) not null default 0,
+  amount_paid  numeric(14, 2) not null default 0,
+  currency     text not null default 'NGN',
+  created_by   int references users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  sent_at      timestamptz,
+  paid_at      timestamptz,
+  voided_at    timestamptz
+);
+create index if not exists invoices_client on invoices (client_id, issued_on desc);
+
+create table if not exists invoice_items (
+  id           serial primary key,
+  invoice_id   int not null references invoices(id) on delete cascade,
+  position     int not null,
+  description  text not null,
+  qty          numeric(10, 2) not null default 1,
+  rate         numeric(14, 2) not null default 0,
+  amount       numeric(14, 2) not null default 0
+);
+create index if not exists invoice_items_invoice on invoice_items (invoice_id, position);
+
+create table if not exists invoice_payments (
+  id           serial primary key,
+  invoice_id   int not null references invoices(id) on delete cascade,
+  amount       numeric(14, 2) not null check (amount > 0),
+  paid_on      date not null,
+  note         text,
+  recorded_by  int references users(id) on delete set null,
+  created_at   timestamptz not null default now()
+);
+create index if not exists invoice_payments_invoice on invoice_payments (invoice_id);
+
+alter table settings          enable row level security;
+alter table invoices          enable row level security;
+alter table invoice_items     enable row level security;
+alter table invoice_payments  enable row level security;
