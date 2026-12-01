@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AutoSubmitSelect } from '@/components/forms';
 import { Empty, PageHead, PriorityBadge, RequestStatusBadge } from '@/components/ui';
 import { clientOptions } from '@/lib/clients';
 import { timeAgo } from '@/lib/format';
@@ -30,17 +31,17 @@ export default async function TeamRequests({ searchParams }: { searchParams: Pro
       <nav className="tabs" aria-label="Filter requests">
         {VIEWS.map((t) => (
           <Link key={t} href={`/team/requests?${new URLSearchParams({ ...(t !== 'open' && { view: t }), ...(clientId && { client: String(clientId) }) })}`} className="tab" aria-current={view === t ? 'page' : undefined}>
-            {tabLabel(t)}{tabCount(t) != null && <span className="tab__n">{tabCount(t)}</span>}
+            {tabLabel(t)}{!!tabCount(t) && <span className="tab__n">{tabCount(t)}</span>}
           </Link>
         ))}
       </nav>
       <form action="/team/requests" className="tabs-row__filter">
         {view !== 'open' && <input type="hidden" name="view" value={view} />}
-        <select name="client" defaultValue={clientId ?? ''} aria-label="Client" className="auto-submit">
+        <AutoSubmitSelect name="client" defaultValue={clientId ?? ''} aria-label="Client">
           <option value="">All clients</option>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button className="btn btn--ghost btn--sm">Show</button>
+        </AutoSubmitSelect>
+        <noscript><button className="btn btn--ghost btn--sm">Show</button></noscript>
       </form>
       </div>
       <div className="card">

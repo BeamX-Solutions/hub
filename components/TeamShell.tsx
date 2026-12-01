@@ -35,16 +35,22 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           )}
         </nav>
         <div className="sidebar__foot">
-          <div className="me">
+          <NavLink href="/account" className="me" exact>
             <Avatar name={me.name} size="md" />
-            <div>
-              <div className="me__name">{me.name}</div>
-              <div className="small faint">{me.isAdmin ? 'Admin' : 'Staff'}</div>
-            </div>
-          </div>
+            <span className="me__text">
+              <span className="me__name">{me.name}</span>
+              <span className="small faint">{me.isAdmin ? 'Admin' : 'Staff'} · Account</span>
+            </span>
+          </NavLink>
           <div className="sidebar__actions">
-            <NavLink href="/account" className="nav-link nav-link--plain">Account</NavLink>
-            <form action={logout}><button className="btn btn--nav">Sign out</button></form>
+            <form action={logout}>
+              <button className="btn btn--nav sidebar__signout">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="icon" aria-hidden focusable="false">
+                  <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
+                </svg>
+                Sign out
+              </button>
+            </form>
             <ThemeSwitch />
           </div>
         </div>

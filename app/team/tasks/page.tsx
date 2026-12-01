@@ -31,19 +31,19 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
       <form className="filters" method="get">
         <label htmlFor="who" className="small muted">Showing</label>
-        <select id="who" name="who" defaultValue={who}>
+        <AutoSubmitSelect id="who" name="who" defaultValue={who}>
           <option value="all">Everyone&apos;s tasks</option>
           <option value="mine">My tasks</option>
           <option value="none">Unassigned</option>
           {staff.filter((s) => s.active && s.id !== me.id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
+        </AutoSubmitSelect>
         <label htmlFor="client" className="small muted">for</label>
-        <select id="client" name="client" defaultValue={client}>
+        <AutoSubmitSelect id="client" name="client" defaultValue={client}>
           <option value="all">All clients and internal</option>
           <option value="internal">Internal only</option>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button className="btn btn--ghost btn--sm">Apply</button>
+        </AutoSubmitSelect>
+        <noscript><button className="btn btn--ghost btn--sm">Apply</button></noscript>
         {query && <Link href="/team/tasks" className="small">Clear</Link>}
       </form>
 
@@ -53,6 +53,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           return (
             <section key={status} className="column" aria-label={taskStatusLabel[status]}>
               <div className="column__head">{taskStatusLabel[status]} <span>{col.length}</span></div>
+              {col.length === 0 && <div className="column__empty">No tasks</div>}
               {col.map((t) => (
                 <article key={t.id} className="task-card">
                   <div>
