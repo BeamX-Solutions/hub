@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
@@ -25,6 +25,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team" exact><span className="nav-link__label"><IconDashboard />Dashboard</span></NavLink>
           <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
           <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
+          <NavLink href="/team/calendar"><span className="nav-link__label"><IconCalendar />Calendar</span></NavLink>
           <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>
           <NavLink href="/team/invoices"><span className="nav-link__label"><IconInvoice />Invoices</span></NavLink>
           <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
