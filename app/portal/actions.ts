@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
+import { readFiles, saveAttachments } from '@/lib/attachments';
 import { requireClient } from '@/lib/auth';
 import { getProject } from '@/lib/clients';
 import { excerpt, sendMail } from '@/lib/email';
@@ -19,10 +20,13 @@ export async function submitRequest(_prev: FormState, form: FormData): Promise<F
   const me = await requireClient();
   const parsed = z.object({ title: v.title, body: v.body, priority: v.priority }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
+  const att = readFiles(form);
+  if ('error' in att) return fail(att.error);
   let projectId = intOrNull(form, 'projectId');
   if (projectId && (await getProject(projectId))?.client_id !== me.clientId) projectId = null;
 
   const id = await createRequest({ clientId: me.clientId, projectId, ...parsed.data, createdBy: me.id });
+  if (att.files.length) await saveAttachments(att.files, { requestId: id, commentId: null, userId: me.id, internal: false });
   await logActivity({ clientId: me.clientId, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
   await sendMail({
     to: await staffEmails(),
@@ -40,7 +44,10 @@ export async function clientComment(_prev: FormState, form: FormData): Promise<F
   if (!req) return fail('That request could not be found.');
   const body = v.comment.safeParse(form.get('body'));
   if (!body.success) return fail(firstError(body.error));
-  await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal: false });
+  const att = readFiles(form);
+  if ('error' in att) return fail(att.error);
+  const commentId = await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal: false });
+  const failedFiles = att.files.length ? await saveAttachments(att.files, { requestId: req.id, commentId, userId: me.id, internal: false }) : 0;
 
   // If we were waiting on the client, their reply hands it back to the team.
   // A reply on a closed request reopens it, so it is not missed.
@@ -60,7 +67,7 @@ export async function clientComment(_prev: FormState, form: FormData): Promise<F
     action: { label: 'Open in Hub', path: `/team/requests/${req.id}` },
   });
   revalidatePath(`/portal/requests/${req.id}`);
-  return success('Sent. The BeamX team has been notified.');
+  return success(failedFiles ? `Sent, but ${failedFiles} file${failedFiles > 1 ? 's' : ''} could not be uploaded. Please try attaching again.` : 'Sent. The BeamX team has been notified.');
 }
 
 // ---- Client admins managing their own colleagues ----

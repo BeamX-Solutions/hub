@@ -330,3 +330,21 @@ alter table settings          enable row level security;
 alter table invoices          enable row level security;
 alter table invoice_items     enable row level security;
 alter table invoice_payments  enable row level security;
+
+-- ---- Phase 3: file attachments on requests ----
+-- Files live in storage (Supabase Storage in production, a local folder in development); this records them.
+-- comment_id null = attached to the request itself. internal = attached to an internal note (team only).
+create table if not exists request_attachments (
+  id            serial primary key,
+  request_id    int not null references requests(id) on delete cascade,
+  comment_id    int references request_comments(id) on delete cascade,
+  uploaded_by   int references users(id) on delete set null,
+  filename      text not null,
+  content_type  text not null,
+  size_bytes    int not null,
+  storage_path  text not null unique,
+  internal      boolean not null default false,
+  created_at    timestamptz not null default now()
+);
+create index if not exists request_attachments_request on request_attachments (request_id);
+alter table request_attachments enable row level security;

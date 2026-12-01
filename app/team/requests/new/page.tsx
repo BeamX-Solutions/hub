@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FileField } from '@/components/FileField';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { PageHead, Steps } from '@/components/ui';
 import { clientOptions, listProjects } from '@/lib/clients';
@@ -45,6 +46,7 @@ export default async function NewTeamRequest({ searchParams }: { searchParams: P
                 <label htmlFor="body">Details</label>
                 <textarea id="body" name="body" rows={6} placeholder="What they asked for, links, deadlines…" />
               </div>
+              <FileField />
               <div className="fields2">
                 <div className="field">
                   <label htmlFor="projectId">Project</label>

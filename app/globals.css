@@ -726,3 +726,15 @@ section:first-child > .time-day { border-top: 0; }
   .cal, .cal-legend { display: none; }
   .cal-bar__title { min-width: 0; font-size: 17px; }
 }
+
+/* Attachments */
+.msg__files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.msg__thumb { display: block; width: 132px; height: 96px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.msg__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.msg__file { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); max-width: 100%; }
+.msg__file:hover { text-decoration: none; border-color: var(--border-strong); }
+.msg__file-ext { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 2px 5px; }
+.msg__file-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.file-field input[type='file'] { font: inherit; font-size: 13px; color: var(--muted); }
+.file-field--compact { display: grid; gap: 4px; }
+.file-field .hint { font-size: 12px; color: var(--faint); }

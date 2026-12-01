@@ -6,7 +6,9 @@ import { PageHead, RequestStatusBadge } from '@/components/ui';
 import { clientPage } from '@/lib/auth';
 import { requestHistory, type Activity } from '@/lib/activity';
 import { fmtDayYear } from '@/lib/format';
+import { listAttachments } from '@/lib/attachments';
 import { getRequestForClient, listComments } from '@/lib/requests';
+import { FileField } from '@/components/FileField';
 import { tasksForRequest } from '@/lib/tasks';
 import { clientComment } from '../../actions';
 
@@ -28,8 +30,8 @@ export default async function PortalRequestPage({ params, searchParams }: {
   // Scoped to the signed-in client: another client's request is simply "not found".
   const request = Number.isInteger(id) ? await getRequestForClient(id, me.clientId) : null;
   if (!request) notFound();
-  const [comments, tasks, history, { new: isNew }] = await Promise.all([
-    listComments(id, false), tasksForRequest(id), requestHistory(id, me.clientId), searchParams,
+  const [comments, tasks, history, { new: isNew }, attachments] = await Promise.all([
+    listComments(id, false), tasksForRequest(id), requestHistory(id, me.clientId), searchParams, listAttachments(id, false),
   ]);
   // Clients see progress on the work, but not internal-only tasks or who is doing what.
   const visibleTasks = tasks.filter((t) => t.show_to_client);
@@ -48,11 +50,12 @@ export default async function PortalRequestPage({ params, searchParams }: {
       <div className="grid2">
         <div className="card">
           <div className="card__body">
-            <Thread request={request} comments={comments} viewer="client" />
+            <Thread request={request} comments={comments} viewer="client" attachments={attachments} />
             <div className="reply-box">
               <ActionForm action={clientComment}>
                 <input type="hidden" name="requestId" value={request.id} />
                 <textarea id="body" name="body" rows={4} required aria-label="Reply" placeholder={closed ? 'Reply to BeamX (this reopens the request).' : 'Reply to BeamX.'} />
+                <FileField compact />
                 <div className="row" style={{ justifyContent: 'flex-end' }}><SubmitButton pending="Sending…">Reply</SubmitButton></div>
               </ActionForm>
             </div>

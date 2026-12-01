@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FileField } from '@/components/FileField';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { PageHead } from '@/components/ui';
 import { clientPage } from '@/lib/auth';
@@ -26,6 +27,7 @@ export default async function NewPortalRequest() {
               <textarea id="body" name="body" rows={7} placeholder="Include links, the exact text to use, deadlines, and anything else that helps." />
               <span className="hint">Need to send files? Share a Google Drive or Dropbox link here for now.</span>
             </div>
+              <FileField />
             <div className="fields2">
               {projects.length > 0 && (
                 <div className="field">

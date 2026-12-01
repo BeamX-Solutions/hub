@@ -102,11 +102,12 @@ export async function listComments(requestId: number, includeInternal: boolean):
     order by rc.created_at`;
 }
 
-export async function addComment(c: { requestId: number; authorId: number; body: string; internal: boolean }) {
+export async function addComment(c: { requestId: number; authorId: number; body: string; internal: boolean }): Promise<number> {
   const sql = db();
-  await sql`insert into request_comments (request_id, author_id, body, internal)
-            values (${c.requestId}, ${c.authorId}, ${c.body}, ${c.internal})`;
+  const [row] = await sql`insert into request_comments (request_id, author_id, body, internal)
+            values (${c.requestId}, ${c.authorId}, ${c.body}, ${c.internal}) returning id`;
   await sql`update requests set updated_at = now() where id = ${c.requestId}`;
+  return row.id;
 }
 
 export async function requestCounts(): Promise<Record<RequestStatus, number>> {

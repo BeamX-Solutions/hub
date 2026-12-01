@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
+import { readFiles, saveAttachments } from '@/lib/attachments';
 import { requireStaff } from '@/lib/auth';
 import { getClient, getProject } from '@/lib/clients';
 import { excerpt, sendMail } from '@/lib/email';
@@ -21,10 +22,13 @@ export async function createRequestAsStaff(_prev: FormState, form: FormData): Pr
   const clientId = intOrNull(form, 'clientId');
   const client = clientId ? await getClient(clientId) : null;
   if (!client) return fail('Choose which client this is for.');
+  const att = readFiles(form);
+  if ('error' in att) return fail(att.error);
   let projectId = intOrNull(form, 'projectId');
   if (projectId && (await getProject(projectId))?.client_id !== client.id) projectId = null;
 
   const id = await createRequest({ clientId: client.id, projectId, ...parsed.data, createdBy: me.id });
+  if (att.files.length) await saveAttachments(att.files, { requestId: id, commentId: null, userId: me.id, internal: false });
   await logActivity({ clientId: client.id, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
   if (form.get('notify') === 'on') {
     await sendMail({
@@ -45,7 +49,11 @@ export async function teamComment(_prev: FormState, form: FormData): Promise<For
   const body = v.comment.safeParse(form.get('body'));
   if (!body.success) return fail(firstError(body.error));
   const internal = form.get('internal') === 'on';
-  await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal });
+  const att = readFiles(form);
+  if ('error' in att) return fail(att.error);
+  const commentId = await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal });
+  // Files on an internal note are team-only, like the note.
+  const failedFiles = att.files.length ? await saveAttachments(att.files, { requestId: req.id, commentId, userId: me.id, internal }) : 0;
 
   // Optionally move the request on in the same step ("Reply and mark as waiting on client", etc.).
   const next = v.requestStatus.safeParse(form.get('status'));
@@ -61,7 +69,8 @@ export async function teamComment(_prev: FormState, form: FormData): Promise<For
     });
   }
   revalidatePath(`/team/requests/${req.id}`);
-  return success(internal ? 'Internal note added. The client cannot see it.' : 'Reply sent to the client.');
+  const done = internal ? 'Internal note added. The client cannot see it.' : 'Reply sent to the client.';
+  return success(failedFiles ? `${done} But ${failedFiles} file${failedFiles > 1 ? 's' : ''} could not be uploaded. Try attaching again.` : done);
 }
 
 async function changeStatus(id: number, clientId: number, title: string, status: z.infer<typeof v.requestStatus>, actorId: number, quiet: boolean) {

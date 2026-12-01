@@ -6,7 +6,9 @@ import { Avatar, DueDate, PageHead, PriorityBadge, RequestStatusBadge } from '@/
 import { listProjects } from '@/lib/clients';
 import { fmtDayYear } from '@/lib/format';
 import { PRIORITIES, REQUEST_STATUSES, priorityLabel, requestStatusLabelTeam } from '@/lib/labels';
+import { listAttachments } from '@/lib/attachments';
 import { getRequest, listComments } from '@/lib/requests';
+import { FileField } from '@/components/FileField';
 import { tasksForRequest } from '@/lib/tasks';
 import { listStaff } from '@/lib/users';
 import { setStatus, taskFromRequest, teamComment, updateDetails } from '../actions';
@@ -15,8 +17,8 @@ export default async function TeamRequestPage({ params }: { params: Promise<{ id
   const id = Number((await params).id);
   const request = Number.isInteger(id) ? await getRequest(id) : null;
   if (!request) notFound();
-  const [comments, tasks, projects, staff] = await Promise.all([
-    listComments(id, true), tasksForRequest(id), listProjects(request.client_id, false), listStaff(),
+  const [comments, tasks, projects, staff, attachments] = await Promise.all([
+    listComments(id, true), tasksForRequest(id), listProjects(request.client_id, false), listStaff(), listAttachments(id, true),
   ]);
   const activeStaff = staff.filter((s) => s.active);
 
@@ -34,11 +36,12 @@ export default async function TeamRequestPage({ params }: { params: Promise<{ id
       <div className="grid2">
         <div className="card">
           <div className="card__body">
-            <Thread request={request} comments={comments} viewer="staff" />
+            <Thread request={request} comments={comments} viewer="staff" attachments={attachments} />
             <div className="reply-box">
               <ActionForm action={teamComment}>
                 <input type="hidden" name="requestId" value={request.id} />
                 <textarea id="body" name="body" rows={4} required aria-label="Reply" placeholder="Write to the client, or tick 'internal note' for the team only." />
+                <FileField compact />
                 <div className="row row--between">
                   <div className="row">
                     <label className="check"><input type="checkbox" name="internal" /> Internal note</label>
