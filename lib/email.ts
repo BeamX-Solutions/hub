@@ -17,12 +17,12 @@ export async function sendMail(m: Mail) {
     return;
   }
   const html = `
-  <div style="background:#f4f5f7;padding:32px 16px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
-    <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6eb;border-radius:10px;padding:28px">
-      <p style="font-size:12px;letter-spacing:2px;color:#5b6474;margin:0 0 14px;text-transform:uppercase">${esc(appName)} · ${esc(orgName)}</p>
-      <h1 style="font-size:20px;margin:0 0 14px">${esc(m.heading)}</h1>
+  <div style="background:#f4f5f7;padding:32px 16px;font-family:Montserrat,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
+    <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6eb;border-top:4px solid #0f5ae0;border-radius:10px;padding:28px">
+      <p style="font-size:12px;letter-spacing:2px;color:#02428e;font-weight:600;margin:0 0 14px;text-transform:uppercase">${esc(appName)} · ${esc(orgName)}</p>
+      <h1 style="font-size:20px;margin:0 0 14px;color:#1d1d1b">${esc(m.heading)}</h1>
       ${m.lines.map((l) => `<p style="font-size:15px;line-height:1.55;margin:0 0 12px;white-space:pre-wrap">${esc(l)}</p>`).join('')}
-      ${link ? `<p style="margin:22px 0 0"><a href="${link}" style="display:inline-block;background:#2f5bea;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-size:14px">${esc(m.action!.label)}</a></p>` : ''}
+      ${link ? `<p style="margin:22px 0 0"><a href="${link}" style="display:inline-block;background:#0f5ae0;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-size:14px;font-weight:600">${esc(m.action!.label)}</a></p>` : ''}
     </div>
   </div>`;
   try {
