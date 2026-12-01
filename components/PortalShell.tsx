@@ -3,7 +3,7 @@ import { NavLink } from './NavLink';
 import { logout } from '@/app/(auth)/actions';
 import type { Session } from '@/lib/auth';
 
-/** Top-bar layout for the client side of Relay. */
+/** Top-bar layout for the client side of Hub. */
 export function PortalShell({ me, children }: { me: Session; children: React.ReactNode }) {
   return (
     <>

@@ -12,7 +12,7 @@ export default async function PeoplePage() {
   const staff = await listStaff();
   return (
     <>
-      <PageHead title="Team members" sub="BeamX staff who can sign in to the team side of Relay." />
+      <PageHead title="Team members" sub="BeamX staff who can sign in to the team side of Hub." />
       <div className="grid2">
         <div className="card">
           <UserRows users={staff} roles={['staff', 'admin']} meId={me.id} />

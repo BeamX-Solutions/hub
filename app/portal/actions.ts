@@ -26,10 +26,10 @@ export async function submitRequest(_prev: FormState, form: FormData): Promise<F
   await logActivity({ clientId: me.clientId, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
   await sendMail({
     to: await staffEmails(),
-    subject: `[Relay] ${parsed.data.priority === 'urgent' ? 'URGENT ' : ''}New request from ${me.clientName}: ${parsed.data.title}`,
+    subject: `[BeamX Hub] ${parsed.data.priority === 'urgent' ? 'URGENT ' : ''}New request from ${me.clientName}: ${parsed.data.title}`,
     heading: parsed.data.title,
     lines: [`${me.name} (${me.clientName}) opened a new ${parsed.data.priority} priority request.`, excerpt(parsed.data.body)].filter(Boolean),
-    action: { label: 'Open in Relay', path: `/team/requests/${id}` },
+    action: { label: 'Open in Hub', path: `/team/requests/${id}` },
   });
   redirect(`/portal/requests/${id}?new=1`);
 }
@@ -54,10 +54,10 @@ export async function clientComment(_prev: FormState, form: FormData): Promise<F
   }
   await sendMail({
     to: await staffEmails(),
-    subject: `[Relay] ${me.clientName} replied: ${req.title}`,
+    subject: `[BeamX Hub] ${me.clientName} replied: ${req.title}`,
     heading: `${me.name} replied`,
     lines: [excerpt(body.data), reopen && req.status !== 'awaiting_client' ? 'This reopened a closed request.' : ''].filter(Boolean),
-    action: { label: 'Open in Relay', path: `/team/requests/${req.id}` },
+    action: { label: 'Open in Hub', path: `/team/requests/${req.id}` },
   });
   revalidatePath(`/portal/requests/${req.id}`);
   return success('Sent. The BeamX team has been notified.');
@@ -84,7 +84,7 @@ export async function inviteColleague(_prev: FormState, form: FormData): Promise
   const email = v.email.safeParse(form.get('email'));
   if (!email.success) return fail(firstError(email.error));
   const role = form.get('role') === 'client_admin' ? 'client_admin' : 'client_member';
-  if (await getUserByEmail(email.data)) return fail(`${email.data} already has a Relay account. Ask BeamX if they need to be moved.`);
+  if (await getUserByEmail(email.data)) return fail(`${email.data} already has a Hub account. Ask BeamX if they need to be moved.`);
   const user = await createUser({ email: email.data, name: name.data, kind: 'client', role, clientId: me.clientId });
   await sendInvite(user, me.name);
   revalidatePath('/portal/team');

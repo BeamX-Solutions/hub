@@ -12,11 +12,11 @@ export async function sendInvite(user: User, invitedBy: string, purpose: 'invite
   const where = user.kind === 'staff' ? 'the BeamX team workspace' : 'your BeamX client portal';
   await sendMail({
     to: user.email,
-    subject: purpose === 'invite' ? `${invitedBy} invited you to Relay` : 'Reset your Relay password',
+    subject: purpose === 'invite' ? `${invitedBy} invited you to Hub` : 'Reset your Hub password',
     heading: `Hi ${user.name.split(' ')[0]},`,
     lines: purpose === 'invite'
-      ? [`${invitedBy} has given you access to Relay, ${where}.`, `Choose a password to get started. This link works once and expires in ${TOKEN_DAYS.invite} days.`]
-      : [`${invitedBy} sent you a link to choose a new Relay password. It works once and expires in ${TOKEN_DAYS.reset * 24} hours.`],
+      ? [`${invitedBy} has given you access to Hub, ${where}.`, `Choose a password to get started. This link works once and expires in ${TOKEN_DAYS.invite} days.`]
+      : [`${invitedBy} sent you a link to choose a new Hub password. It works once and expires in ${TOKEN_DAYS.reset * 24} hours.`],
     action: { label: purpose === 'invite' ? 'Set up my account' : 'Choose a new password', path: `/set-password?token=${token}` },
   });
   return link;

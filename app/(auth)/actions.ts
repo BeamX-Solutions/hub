@@ -13,7 +13,7 @@ import { siteUrl } from '@/lib/config';
 const slow = () => new Promise((r) => setTimeout(r, 700)); // slows down password guessing
 
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
-  if (!sessionConfigured()) return fail('Relay is not configured yet: SESSION_SECRET is missing.');
+  if (!sessionConfigured()) return fail('Hub is not configured yet: SESSION_SECRET is missing.');
   const email = String(form.get('email') ?? '').trim();
   const password = String(form.get('password') ?? '');
   const user = email && password ? await findLogin(email, password).catch((e) => { console.error('login failed', e); return null; }) : null;
@@ -50,10 +50,10 @@ export async function requestReset(_prev: FormState, form: FormData): Promise<Fo
     const token = await issueToken(user.id, user.has_password ? 'reset' : 'invite');
     await sendMail({
       to: user.email,
-      subject: 'Reset your Relay password',
+      subject: 'Reset your Hub password',
       heading: `Hi ${user.name.split(' ')[0]},`,
       lines: [
-        'Someone (hopefully you) asked to reset your Relay password.',
+        'Someone (hopefully you) asked to reset your Hub password.',
         `This link works once and expires in ${TOKEN_DAYS.reset * 24} hours. If you did not ask for it, you can ignore this email.`,
       ],
       action: { label: 'Choose a new password', path: `/set-password?token=${token}` },
@@ -63,7 +63,7 @@ export async function requestReset(_prev: FormState, form: FormData): Promise<Fo
     await slow();
   }
   // Same answer either way, so this form cannot be used to find out who has an account.
-  return success('If that email has a Relay account, a reset link is on its way. Check your inbox.');
+  return success('If that email has a Hub account, a reset link is on its way. Check your inbox.');
 }
 
 export async function changeOwnPassword(_prev: FormState, form: FormData): Promise<FormState> {

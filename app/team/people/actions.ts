@@ -29,7 +29,7 @@ export async function inviteUser(_prev: FormState, form: FormData): Promise<Form
   const clientId = kind === 'client' ? intOrNull(form, 'clientId') : null;
   if (!canManage(me, { kind })) return fail('Only admins can add team members.');
   if (kind === 'client' && !(clientId && (await getClient(clientId)))) return fail('That client no longer exists.');
-  if (await getUserByEmail(email.data)) return fail(`${email.data} already has a Relay account.`);
+  if (await getUserByEmail(email.data)) return fail(`${email.data} already has a Hub account.`);
 
   let user: User;
   try {
@@ -54,10 +54,10 @@ export async function manageUser(_prev: FormState, form: FormData): Promise<Form
   const path = target.kind === 'staff' ? '/team/people' : `/team/clients/${target.client_id}`;
   const done = (msg: string, extra = {}) => { revalidatePath(path); return success(msg, extra); };
 
-  // Never leave Relay without an active admin, and never lock yourself out.
+  // Never leave Hub without an active admin, and never lock yourself out.
   const losingAdmin = target.role === 'admin' && target.active && (op === 'pause' || (op === 'role' && form.get('role') !== 'admin'));
   if (self && (op === 'pause' || losingAdmin)) return fail('You cannot do that to your own account. Ask another admin.');
-  if (losingAdmin && (await countActiveAdmins()) <= 1) return fail('Relay needs at least one active admin.');
+  if (losingAdmin && (await countActiveAdmins()) <= 1) return fail('Hub needs at least one active admin.');
 
   switch (op) {
     case 'invite': {

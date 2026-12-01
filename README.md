@@ -1,6 +1,6 @@
-# Relay
+# Hub
 
-BeamX Solutions' client portal and team workspace, at **relay.beamxsolutions.com**.
+BeamX Solutions' client portal and team workspace, at **hub.beamxsolutions.com**.
 
 - **Clients** sign in to send requests, talk to us on each request, follow progress, and see a log of the work we've done for them.
 - **The BeamX team** sees every client, turns requests into tasks, assigns and schedules work on a shared board, keeps a backlog, and logs work.
@@ -38,12 +38,12 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 ## Deploying (Vercel + Supabase)
 
 1. Create a new Supabase project in a region near your users (e.g. `eu-west`). Copy the **Transaction pooler** connection string (port 6543).
-2. In Supabase, **turn off the Data API** (Project Settings → Data API). Relay connects to Postgres directly and doesn't use it. If it stays on, Supabase's public anon key can read any table that doesn't have row-level security.
+2. In Supabase, **turn off the Data API** (Project Settings → Data API). Hub connects to Postgres directly and doesn't use it. If it stays on, Supabase's public anon key can read any table that doesn't have row-level security.
 3. Apply the schema and create the first admin from your machine. Put the production values in front of each command instead of editing `.env.local`. Values given this way override the file, so your local setup keeps pointing at the local database:
 
    ```bash
    DATABASE_URL='postgres://…:6543/postgres' npm run db:setup
-   DATABASE_URL='postgres://…:6543/postgres' SITE_URL=https://relay.beamxsolutions.com \
+   DATABASE_URL='postgres://…:6543/postgres' SITE_URL=https://hub.beamxsolutions.com \
      npm run create-admin -- you@beamxsolutions.com "Your Name"
    ```
 
@@ -51,13 +51,13 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 4. In Resend, add `beamxsolutions.com`, create the DNS records it lists, and wait until it shows **Verified**. Then create an API key.
 5. Create a Vercel project from this repo and set these environment variables:
    - `DATABASE_URL`: the Supabase pooler string
-   - `SITE_URL`: `https://relay.beamxsolutions.com`
+   - `SITE_URL`: `https://hub.beamxsolutions.com`
    - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`). Don't reuse your local one.
-   - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Relay <relay@beamxsolutions.com>`)
+   - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Hub <hub@beamxsolutions.com>`)
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
 
    Don't set `DB_MAX_CONNECTIONS`, which is only for the local database. Set the Vercel function region (Settings → Functions) to match the Supabase region.
-6. Add the domain `relay.beamxsolutions.com` in Vercel and create the CNAME record it asks for at your DNS provider.
+6. Add the domain `hub.beamxsolutions.com` in Vercel and create the CNAME record it asks for at your DNS provider.
 7. Smoke test:
    1. Open the admin link and set your password.
    2. Invite a teammate and confirm the email arrives (check spam too).

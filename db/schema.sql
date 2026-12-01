@@ -1,4 +1,4 @@
--- Relay: BeamX client portal and internal workspace (Phase 1)
+-- Hub: BeamX client portal and internal workspace (Phase 1)
 -- Safe to run more than once.
 
 -- Clients we work for.

@@ -1,6 +1,6 @@
-# Relay: notes for Claude Code
+# Hub: notes for Claude Code
 
-BeamX Solutions' client portal and internal team workspace. Target domain: `relay.beamxsolutions.com`.
+BeamX Solutions' client portal and internal team workspace. Target domain: `hub.beamxsolutions.com`.
 How to run and deploy: see README.md.
 
 ## Who it's for
@@ -9,6 +9,7 @@ How to run and deploy: see README.md.
 - Client-facing wording should be plain and friendly. Clients see "Waiting on you" where the team sees "Awaiting client".
 
 ## Repo and deploy
+- The product was first called Relay and renamed **Hub** on 2026-12-01. The GitHub repo and the local folder may still be called `relay`; the app itself should say Hub everywhere.
 - GitHub: `BeamX-Solutions/relay` (private). The remote is named `beamx`, the branch is `main`.
 - Hosting: the user deploys to Vercel themselves, with a separate Supabase project. Don't assume it is live.
 - Commit or push only when asked.

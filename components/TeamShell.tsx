@@ -4,7 +4,7 @@ import { logout } from '@/app/(auth)/actions';
 import { db } from '@/lib/db';
 import type { Session } from '@/lib/auth';
 
-/** Sidebar layout for the BeamX team side of Relay. */
+/** Sidebar layout for the BeamX team side of Hub. */
 export async function TeamShell({ me, children }: { me: Session; children: React.ReactNode }) {
   const [counts] = await db()`
     select (select count(*)::int from requests where status = 'new') as new_requests,

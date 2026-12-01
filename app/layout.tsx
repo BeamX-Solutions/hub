@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Relay', template: '%s · Relay' },
+  title: { default: 'Hub', template: '%s · Hub' },
   description: 'BeamX Solutions client portal and team workspace.',
   robots: { index: false, follow: false },
 };

@@ -29,9 +29,9 @@ export async function createRequestAsStaff(_prev: FormState, form: FormData): Pr
   if (form.get('notify') === 'on') {
     await sendMail({
       to: await clientEmails(client.id),
-      subject: `[Relay] We've logged your request: ${parsed.data.title}`,
+      subject: `[BeamX Hub] We've logged your request: ${parsed.data.title}`,
       heading: parsed.data.title,
-      lines: [`${me.name} at BeamX logged this request for ${client.name}. You can follow progress and reply in Relay.`, excerpt(parsed.data.body)].filter(Boolean),
+      lines: [`${me.name} at BeamX logged this request for ${client.name}. You can follow progress and reply in Hub.`, excerpt(parsed.data.body)].filter(Boolean),
       action: { label: 'View request', path: `/portal/requests/${id}` },
     });
   }
@@ -54,7 +54,7 @@ export async function teamComment(_prev: FormState, form: FormData): Promise<For
   if (!internal) {
     await sendMail({
       to: await clientEmails(req.client_id),
-      subject: `[Relay] New reply on: ${req.title}`,
+      subject: `[BeamX Hub] New reply on: ${req.title}`,
       heading: `${me.name} replied`,
       lines: [excerpt(body.data)],
       action: { label: 'Open the conversation', path: `/portal/requests/${req.id}` },
@@ -74,7 +74,7 @@ async function changeStatus(id: number, clientId: number, title: string, status:
   if (!quiet) {
     await sendMail({
       to: await clientEmails(clientId),
-      subject: `[Relay] ${title}: ${requestStatusLabel[status]}`,
+      subject: `[BeamX Hub] ${title}: ${requestStatusLabel[status]}`,
       heading: title,
       lines: [`This request is now: ${requestStatusLabel[status]}.`],
       action: { label: 'View request', path: `/portal/requests/${id}` },
@@ -123,7 +123,7 @@ export async function taskFromRequest(_prev: FormState, form: FormData): Promise
   if (assigneeId && assigneeId !== me.id) {
     await sendMail({
       to: (await userEmail(assigneeId)) ?? [],
-      subject: `[Relay] Assigned to you: ${parsed.data.title}`,
+      subject: `[BeamX Hub] Assigned to you: ${parsed.data.title}`,
       heading: parsed.data.title,
       lines: [`${me.name} assigned you a task for ${req.client_name}.`],
       action: { label: 'Open task', path: `/team/tasks/${taskId}` },

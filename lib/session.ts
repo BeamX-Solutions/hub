@@ -5,7 +5,7 @@
 //   kind is "staff" or "client" and lets middleware send people to the right side of the app.
 //   epoch must match the user's session_epoch, so bumping it signs that person out everywhere.
 
-export const SESSION_COOKIE = 'relay_session';
+export const SESSION_COOKIE = 'hub_session';
 export const SESSION_HOURS = 24 * 7;
 
 export type Kind = 'staff' | 'client';
@@ -14,11 +14,11 @@ export type Token = { kind: Kind; uid: number; epoch: number; expires: number };
 const enc = new TextEncoder();
 const secret = () => process.env.SESSION_SECRET ?? '';
 
-/** Relay refuses to sign anyone in until a long SESSION_SECRET is set. */
+/** Hub refuses to sign anyone in until a long SESSION_SECRET is set. */
 export const sessionConfigured = () => secret().length >= 32;
 
 async function sign(value: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', enc.encode(`relay-session\n${secret()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey('raw', enc.encode(`hub-session\n${secret()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(value)));
   return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

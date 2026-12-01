@@ -5,7 +5,7 @@ export function Brand({ href = '/', sub }: { href?: string; sub?: string }) {
     <Link href={href} className="brand">
       <span className="brand__mark" aria-hidden>R</span>
       <span>
-        Relay
+        Hub
         {sub && <span className="brand__sub">{sub}</span>}
       </span>
     </Link>

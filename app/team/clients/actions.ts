@@ -22,7 +22,7 @@ export async function createClientAction(_prev: FormState, form: FormData): Prom
   const parsed = clientSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
   const id = await createClient(parsed.data);
-  await logActivity({ clientId: id, actorId: me.id, kind: 'client_created', summary: `${parsed.data.name} added to Relay` });
+  await logActivity({ clientId: id, actorId: me.id, kind: 'client_created', summary: `${parsed.data.name} added to Hub` });
   redirect(`/team/clients/${id}`);
 }
 

@@ -39,7 +39,7 @@ async function notifyAssignee(taskId: number, title: string, assigneeId: number 
   if (!assigneeId || assigneeId === me.id) return;
   await sendMail({
     to: (await userEmail(assigneeId)) ?? [],
-    subject: `[Relay] Assigned to you: ${title}`,
+    subject: `[BeamX Hub] Assigned to you: ${title}`,
     heading: title,
     lines: [`${me.name} assigned you a task.`],
     action: { label: 'Open task', path: `/team/tasks/${taskId}` },
