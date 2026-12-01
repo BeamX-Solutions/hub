@@ -37,20 +37,28 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 
 ## Deploying (Vercel + Supabase)
 
-1. Create a new Supabase project in a region near your users (e.g. `eu-west`). Copy the **Transaction pooler** connection string (port 6543).
+1. Create a new Supabase project in a region near your users (e.g. `eu-west`). Click **Connect** and copy the **Session pooler** connection string (port **5432**). Don't use the Transaction pooler (port 6543): it stalls when Hub sends several queries at once, and pages hang.
 2. In Supabase, **turn off the Data API** (Project Settings → Data API). Hub connects to Postgres directly and doesn't use it. If it stays on, Supabase's public anon key can read any table that doesn't have row-level security.
 3. Apply the schema and create the first admin from your machine. Put the production values in front of each command instead of editing `.env.local`. Values given this way override the file, so your local setup keeps pointing at the local database:
 
    ```bash
-   DATABASE_URL='postgres://…:6543/postgres' npm run db:setup
-   DATABASE_URL='postgres://…:6543/postgres' SITE_URL=https://hub.beamxsolutions.com \
+   DATABASE_URL='postgres://…:5432/postgres' npm run db:setup
+   DATABASE_URL='postgres://…:5432/postgres' SITE_URL=https://hub.beamxsolutions.com \
      npm run create-admin -- you@beamxsolutions.com "Your Name"
+   ```
+
+   In PowerShell, set the values first instead. They last until you close that terminal:
+
+   ```powershell
+   $env:DATABASE_URL='postgres://…:5432/postgres'; $env:SITE_URL='https://hub.beamxsolutions.com'
+   npm run db:setup
+   npm run create-admin -- you@beamxsolutions.com "Your Name"
    ```
 
    Keep the printed link. It works for 3 days, once the domain is live.
 4. In Resend, add `beamxsolutions.com`, create the DNS records it lists, and wait until it shows **Verified**. Then create an API key.
 5. Create a Vercel project from this repo and set these environment variables:
-   - `DATABASE_URL`: the Supabase pooler string
+   - `DATABASE_URL`: the Supabase **session** pooler string (port 5432). Set it for Production only, so preview deployments of other branches can't reach the live database.
    - `SITE_URL`: `https://hub.beamxsolutions.com`
    - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`). Don't reuse your local one.
    - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets. Keep a copy somewhere safe and never change it: without it, every team member has to set up 2FA again.
