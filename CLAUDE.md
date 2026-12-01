@@ -9,8 +9,8 @@ How to run and deploy: see README.md.
 - Client-facing wording should be plain and friendly. Clients see "Waiting on you" where the team sees "Awaiting client".
 
 ## Repo and deploy
-- The product was first called Relay and renamed **Hub** on 2026-12-01. The GitHub repo and the local folder may still be called `relay`; the app itself should say Hub everywhere.
-- GitHub: `BeamX-Solutions/relay` (private). The remote is named `beamx`, the branch is `main`.
+- The product was first called Relay and renamed **Hub** on 2026-12-01. The local folder may still be called `relay`; the app itself should say Hub everywhere.
+- GitHub: `BeamX-Solutions/hub` (private; renamed from `relay`, which GitHub redirects). The remote is named `beamx`, the branch is `main`.
 - Hosting: the user deploys to Vercel themselves, with a separate Supabase project. Don't assume it is live.
 - Commit or push only when asked.
 
