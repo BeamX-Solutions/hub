@@ -103,13 +103,13 @@ export function CodeList({ codes }: { codes: string[] }) {
   );
 }
 
-export function PasswordInput({ id, name = 'password', autoComplete = 'current-password', minLength }: {
-  id: string; name?: string; autoComplete?: string; minLength?: number;
+export function PasswordInput({ id, name = 'password', autoComplete = 'current-password', minLength, required = true, placeholder }: {
+  id: string; name?: string; autoComplete?: string; minLength?: number; required?: boolean; placeholder?: string;
 }) {
   const [show, setShow] = useState(false);
   return (
     <div className="pw">
-      <input id={id} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} required minLength={minLength} />
+      <input id={id} name={name} type={show ? 'text' : 'password'} autoComplete={autoComplete} required={required} minLength={minLength} placeholder={placeholder} />
       <button
         type="button"
         className="pw__toggle"

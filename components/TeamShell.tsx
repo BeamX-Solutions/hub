@@ -21,6 +21,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           Tasks {counts.my_tasks > 0 && <span className="nav-link__count" title="Assigned to you">{counts.my_tasks}</span>}
         </NavLink>
         <NavLink href="/team/clients">Clients</NavLink>
+        <NavLink href="/team/vault">Vault</NavLink>
         {me.isAdmin && (
           <>
             <div className="nav-section">Admin</div>

@@ -157,3 +157,42 @@ alter table request_comments enable row level security;
 alter table tasks            enable row level security;
 alter table activity         enable row level security;
 alter table recovery_codes   enable row level security;
+
+-- ---- Phase 2: credentials vault (team only) ----
+-- Logins BeamX keeps for clients (or for itself, when client_id is null).
+-- password, totp_secret and notes are encrypted with ENCRYPTION_KEY (lib/crypto.ts) and only
+-- decrypted when a team member clicks Reveal, which is written to credential_events first.
+create table if not exists credentials (
+  id           serial primary key,
+  client_id    int references clients(id) on delete cascade,      -- null = BeamX's own account
+  project_id   int references projects(id) on delete set null,
+  label        text not null,
+  category     text not null default 'other'
+               check (category in ('hosting', 'domain', 'cms', 'email', 'database', 'analytics', 'social', 'payment', 'other')),
+  url          text,
+  username     text,
+  password     text,                                              -- encrypted
+  totp_secret  text,                                              -- encrypted
+  notes        text,                                              -- encrypted
+  created_by   int references users(id) on delete set null,
+  updated_by   int references users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  archived_at  timestamptz
+);
+create index if not exists credentials_client on credentials (client_id);
+
+-- Who looked at or changed which login, and when. Kept even if the login is deleted (label is copied).
+create table if not exists credential_events (
+  id             serial primary key,
+  credential_id  int references credentials(id) on delete set null,
+  user_id        int references users(id) on delete set null,
+  action         text not null check (action in ('reveal_password', 'reveal_notes', 'view_code', 'created', 'updated', 'archived', 'restored', 'deleted')),
+  label          text not null,
+  created_at     timestamptz not null default now()
+);
+create index if not exists credential_events_credential on credential_events (credential_id, created_at desc);
+create index if not exists credential_events_recent on credential_events (created_at desc);
+
+alter table credentials        enable row level security;
+alter table credential_events  enable row level security;

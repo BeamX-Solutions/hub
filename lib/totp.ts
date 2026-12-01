@@ -62,6 +62,26 @@ export function verifyTotp(secretB32: string, code: string, now = Date.now()): n
   return null;
 }
 
+/** The code an authenticator app would show right now, and how many seconds it has left. */
+export function currentTotp(secretB32: string, now = Date.now()): { code: string; secondsLeft: number } {
+  return { code: codeAt(base32Decode(secretB32), currentStep(now)), secondsLeft: STEP - (Math.floor(now / 1000) % STEP) };
+}
+
+/**
+ * Accepts a setup key as people paste it: a base32 key (spaces allowed) or a whole otpauth:// link.
+ * Returns the cleaned base32 key, or null if it isn't one.
+ */
+export function parseTotpKey(input: string): string | null {
+  let s = input.trim();
+  if (/^otpauth:\/\//i.test(s)) {
+    try { s = new URL(s).searchParams.get('secret') ?? ''; } catch { return null; }
+  }
+  s = s.toUpperCase().replace(/[\s=-]/g, '');
+  if (s.length < 16 || s.length > 128 || !/^[A-Z2-7]+$/.test(s)) return null;
+  try { base32Decode(s); } catch { return null; }
+  return s;
+}
+
 /** The link an authenticator app reads from the QR code. */
 export function otpauthUrl(secretB32: string, account: string, issuer = 'BeamX Hub'): string {
   const label = encodeURIComponent(`${issuer}:${account}`);

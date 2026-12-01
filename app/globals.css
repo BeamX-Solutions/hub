@@ -331,3 +331,21 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
 .codes { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
 .codes__list { list-style: none; margin: 0; padding: 10px 14px; display: grid; grid-template-columns: repeat(2, auto); gap: 4px 24px;
   background: var(--surface); color: var(--text); border-radius: 6px; border: 1px solid var(--border); font-size: 14px; }
+
+/* Vault */
+.vault-table td { vertical-align: top; }
+.kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); margin: 0; }
+.kv dt, .kv dd { margin: 0; padding: 11px 16px; border-top: 1px solid var(--border); }
+.kv dt { color: var(--faint); font-size: 12.5px; font-weight: 600; padding-right: 0; }
+.kv dt:first-of-type, .kv dt:first-of-type + dd { border-top: 0; }
+.kv dd { min-width: 0; overflow-wrap: anywhere; }
+.secret { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.secret--block { display: grid; gap: 6px; }
+.secret__value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 3px 8px;
+  user-select: all; overflow-wrap: anywhere; white-space: pre-wrap; margin: 0;
+}
+.secret__tools { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.secret-form { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
+@media (max-width: 780px) { .kv { grid-template-columns: 1fr; } .kv dt { padding-bottom: 0; border-top: 1px solid var(--border); } .kv dd { border-top: 0; padding-top: 4px; } }

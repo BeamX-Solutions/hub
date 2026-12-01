@@ -10,6 +10,7 @@ import { timeAgo } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
+import { countCredentials } from '@/lib/vault';
 import { inviteUser } from '../../people/actions';
 import { createProjectAction, logWork, updateClientAction, updateProjectAction } from '../actions';
 import { ClientFields } from '../ClientFields';
@@ -50,9 +51,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
-  const [projects, users, requests, activity] = await Promise.all([
+  const [projects, users, requests, activity, logins] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id),
   ]);
 
   return (
@@ -65,6 +66,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         {client.status !== 'active' && <span className="badge badge--amber">{client.status === 'paused' ? 'Paused' : 'Archived'}</span>}
         <Link href={`/team/requests/new?client=${client.id}`} className="btn btn--ghost">Log a request</Link>
         <Link href={`/team/tasks/new?client=${client.id}`} className="btn btn--ghost">New task</Link>
+        <Link href={`/team/vault?client=${client.id}`} className="btn btn--ghost">Logins ({logins})</Link>
       </PageHead>
 
       <div className="grid2">

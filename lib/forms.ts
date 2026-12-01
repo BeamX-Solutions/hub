@@ -1,5 +1,9 @@
 /** What every form action returns. `key` changes on success so forms can reset themselves. */
-export type FormState = { ok?: string; error?: string; key?: number; link?: string; codes?: string[] };
+export type FormState = {
+  ok?: string; error?: string; key?: number; link?: string; codes?: string[];
+  /** A secret shown once after a logged Reveal (vault). secondsLeft is set for 2FA codes. */
+  reveal?: { value: string; secondsLeft?: number };
+};
 
 export const fail = (error: string): FormState => ({ error });
 export const success = (ok: string, extra: Partial<FormState> = {}): FormState => ({ ok, key: Date.now(), ...extra });

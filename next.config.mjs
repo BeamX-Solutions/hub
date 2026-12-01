@@ -13,6 +13,13 @@ const nextConfig = {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'same-origin' },
       ],
+    }, {
+      // Vault pages: never kept in the browser's or any proxy's cache.
+      source: '/team/vault/:path*',
+      headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
+    }, {
+      source: '/team/vault',
+      headers: [{ key: 'Cache-Control', value: 'no-store, max-age=0' }],
     }];
   },
 };
