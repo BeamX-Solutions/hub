@@ -1,0 +1,36 @@
+// Simple outline icons for the navigation (24px grid, drawn with the current text colour).
+const base = {
+  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8,
+  strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false, className: 'icon',
+} as const;
+
+export const IconDashboard = () => (
+  <svg {...base}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>
+);
+export const IconRequests = () => (
+  <svg {...base}><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
+);
+export const IconTasks = () => (
+  <svg {...base}><rect x="3.5" y="3.5" width="17" height="17" rx="2" /><path d="m8 12 3 3 5-6" /></svg>
+);
+export const IconClients = () => (
+  <svg {...base}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6" /></svg>
+);
+export const IconRenewals = () => (
+  <svg {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /><path d="m9 15 2 2 4-4" /></svg>
+);
+export const IconVault = () => (
+  <svg {...base}><rect x="4.5" y="10.5" width="15" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
+);
+export const IconPerson = () => (
+  <svg {...base}><circle cx="12" cy="8" r="4" /><path d="M4.5 21a7.5 7.5 0 0 1 15 0" /></svg>
+);
+export const IconCheck = () => (
+  <svg {...base} strokeWidth={2.4}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+);
+export const IconAlert = () => (
+  <svg {...base} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5h.01" /></svg>
+);
+export const IconInfo = () => (
+  <svg {...base} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5h.01" /></svg>
+);

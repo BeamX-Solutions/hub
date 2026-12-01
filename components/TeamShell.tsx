@@ -1,9 +1,13 @@
 import { Brand } from './Brand';
+import { IconClients, IconDashboard, IconPerson, IconRenewals, IconRequests, IconTasks, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
+import { Avatar } from './ui';
 import { logout } from '@/app/(auth)/actions';
 import { db } from '@/lib/db';
 import type { Session } from '@/lib/auth';
+
+const Count = ({ n, title }: { n: number; title: string }) => (n > 0 ? <span className="nav-link__count" title={title}>{n}</span> : null);
 
 /** Sidebar layout for the BeamX team side of Hub. */
 export async function TeamShell({ me, children }: { me: Session; children: React.ReactNode }) {
@@ -16,31 +20,30 @@ export async function TeamShell({ me, children }: { me: Session; children: React
     <div className="shell">
       <aside className="sidebar">
         <Brand href="/team" sub="BeamX team" />
-        <NavLink href="/team" exact>Dashboard</NavLink>
-        <NavLink href="/team/requests">
-          Requests {counts.new_requests > 0 && <span className="nav-link__count" title="New requests">{counts.new_requests}</span>}
-        </NavLink>
-        <NavLink href="/team/tasks">
-          Tasks {counts.my_tasks > 0 && <span className="nav-link__count" title="Assigned to you">{counts.my_tasks}</span>}
-        </NavLink>
-        <NavLink href="/team/clients">Clients</NavLink>
-        <NavLink href="/team/renewals">
-          Renewals {counts.renewals_due > 0 && <span className="nav-link__count" title="Expired or due within 14 days">{counts.renewals_due}</span>}
-        </NavLink>
-        <NavLink href="/team/vault">Vault</NavLink>
-        {me.isAdmin && (
-          <>
-            <div className="nav-section">Admin</div>
-            <NavLink href="/team/people">Team members</NavLink>
-          </>
-        )}
+        <nav className="sidebar__nav" aria-label="Main">
+          <NavLink href="/team" exact><span className="nav-link__label"><IconDashboard />Dashboard</span></NavLink>
+          <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
+          <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
+          <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
+          <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
+          <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
+          {me.isAdmin && (
+            <>
+              <div className="nav-section">Admins only</div>
+              <NavLink href="/team/people"><span className="nav-link__label"><IconPerson />Team members</span></NavLink>
+            </>
+          )}
+        </nav>
         <div className="sidebar__foot">
           <div className="me">
-            <div className="me__name">{me.name}</div>
-            <div className="small faint">{me.isAdmin ? 'Admin' : 'Staff'}</div>
+            <Avatar name={me.name} size="md" />
+            <div>
+              <div className="me__name">{me.name}</div>
+              <div className="small faint">{me.isAdmin ? 'Admin' : 'Staff'}</div>
+            </div>
           </div>
           <div className="sidebar__actions">
-            <NavLink href="/account">Account</NavLink>
+            <NavLink href="/account" className="nav-link nav-link--plain">Account</NavLink>
             <form action={logout}><button className="btn btn--nav">Sign out</button></form>
             <ThemeSwitch />
           </div>

@@ -25,7 +25,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHead title="Tasks" sub="The team board: client work, internal jobs and the backlog. Finished tasks stay visible for 14 days.">
+      <PageHead title="Tasks" sub="Client work, internal jobs and the backlog. Finished tasks stay visible here for 14 days.">
         <Link href={`/team/tasks/new${client !== 'all' && client !== 'internal' ? `?client=${client}` : ''}`} className="btn">New task</Link>
       </PageHead>
 
@@ -55,29 +55,30 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               <div className="column__head">{taskStatusLabel[status]} <span>{col.length}</span></div>
               {col.map((t) => (
                 <article key={t.id} className="task-card">
-                  <Link href={`/team/tasks/${t.id}`} className="task-card__title">{t.title}</Link>
-                  <div className="meta">
-                    <span>{t.client_name ?? 'Internal'}</span>
-                    {t.request_id && <Link href={`/team/requests/${t.request_id}`}>#{t.request_id}</Link>}
+                  <div>
+                    <Link href={`/team/tasks/${t.id}`} className="task-card__title">{t.title}</Link>
+                    <div className="small faint" style={{ marginTop: 4 }}>
+                      {t.client_name ?? 'Internal'}
+                      {t.request_id && <> · <Link href={`/team/requests/${t.request_id}`}>request</Link></>}
+                    </div>
+                  </div>
+                  <div className="task-card__row">
+                    <PriorityBadge priority={t.priority} showNormal />
                     {t.due_on && <DueDate due={t.due_on} done={t.status === 'done'} />}
                   </div>
-                  <div className="task-card__foot">
-                    <div className="row">
-                      <Avatar name={t.assignee_name} />
-                      <PriorityBadge priority={t.priority} />
-                      {!t.assignee_id && (
-                        <QuickForm action={takeTask}>
-                          <input type="hidden" name="id" value={t.id} />
-                          <SubmitButton className="btn btn--link small">Take it</SubmitButton>
-                        </QuickForm>
-                      )}
-                    </div>
+                  <div className="task-card__row">
                     <QuickForm action={moveTask}>
                       <input type="hidden" name="id" value={t.id} />
                       <AutoSubmitSelect name="status" defaultValue={t.status} className="select-sm" aria-label={`Move "${t.title}"`}>
-                        {TASK_STATUSES.map((s) => <option key={s} value={s}>{taskStatusLabel[s]}</option>)}
+                        {TASK_STATUSES.map((st) => <option key={st} value={st}>{taskStatusLabel[st]}</option>)}
                       </AutoSubmitSelect>
                     </QuickForm>
+                    {t.assignee_id ? <Avatar name={t.assignee_name} /> : (
+                      <QuickForm action={takeTask}>
+                        <input type="hidden" name="id" value={t.id} />
+                        <SubmitButton className="btn btn--ghost btn--sm">Take it</SubmitButton>
+                      </QuickForm>
+                    )}
                   </div>
                 </article>
               ))}

@@ -77,7 +77,8 @@ export async function logWork(_prev: FormState, form: FormData): Promise<FormSta
   const summary = z.string().trim().min(3, 'Describe what was done.').max(300, 'Keep it under 300 characters.').safeParse(form.get('summary'));
   if (!summary.success) return fail(firstError(summary.error));
   const visible = form.get('visible') === 'on';
-  await logActivity({ clientId: client.id, actorId: me.id, kind: 'work_logged', summary: summary.data, clientVisible: visible });
+  const note = String(form.get('detail') ?? '').trim().slice(0, 300) || null;
+  await logActivity({ clientId: client.id, actorId: me.id, kind: 'work_logged', summary: summary.data, detail: note, clientVisible: visible });
   revalidatePath(`/team/clients/${client.id}`);
   return success(visible ? 'Logged. The client can see it in their work log.' : 'Logged for the team only.');
 }

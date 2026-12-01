@@ -117,3 +117,10 @@ export async function resetTwoFactor(userId: number) {
                      totp_locked_until = null, session_epoch = session_epoch + 1
     where id = ${userId}`;
 }
+
+/** The code a person typed: a single "code" field (recovery code, or older forms), or the six boxes d1…d6. */
+export function codeFromForm(form: FormData): string {
+  const single = String(form.get('code') ?? '').trim();
+  if (single) return single;
+  return [1, 2, 3, 4, 5, 6].map((i) => String(form.get(`d${i}`) ?? '').trim()).join('');
+}

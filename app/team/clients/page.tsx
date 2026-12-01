@@ -18,21 +18,17 @@ export default async function ClientsPage() {
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Client</th><th>Open requests</th><th>Open tasks</th><th>Projects</th><th>Portal users</th><th>Status</th></tr>
+                <tr><th>Client</th><th>Contact</th><th>Open requests</th><th>Open tasks</th><th>Status</th></tr>
               </thead>
               <tbody>
                 {clients.map((c) => (
                   <tr key={c.id}>
-                    <td>
-                      <Link href={`/team/clients/${c.id}`} className="item-title">{c.name}</Link>
-                      {c.contact_name && <div className="small faint">{c.contact_name}</div>}
-                    </td>
+                    <td><Link href={`/team/clients/${c.id}`} className="item-title">{c.name}</Link></td>
+                    <td className="muted">{[c.contact_name, c.contact_email].filter(Boolean).join(' · ') || <span className="faint">—</span>}</td>
                     <td>{c.open_requests || <span className="faint">0</span>}</td>
                     <td>{c.open_tasks || <span className="faint">0</span>}</td>
-                    <td>{c.projects}</td>
-                    <td>{c.users}</td>
                     <td>
-                      <span className={`badge ${c.status === 'active' ? 'badge--green' : c.status === 'paused' ? 'badge--amber' : ''}`}>
+                      <span className={`badge ${c.status === 'active' ? 'badge--green' : c.status === 'paused' ? 'badge--amber' : 'badge--grey'}`}>
                         {c.status[0].toUpperCase() + c.status.slice(1)}
                       </span>
                     </td>

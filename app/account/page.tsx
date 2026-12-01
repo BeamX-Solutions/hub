@@ -21,15 +21,19 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const { since: twoFactorSince, codesLeft } = staff ? await twoFactorStatus(me.id) : { since: null, codesLeft: 0 };
   const Shell = me.kind === 'staff' ? TeamShell : PortalShell;
   return (
-    <Shell me={me}>
+    <Shell me={me}><div className="narrow-form">
       <PageHead title="Your account" sub={`${me.email} · ${roleLabel[me.role]}${me.clientName ? ` at ${me.clientName}` : ''}`} />
       {staff && (
-        <div className="card" style={{ maxWidth: 480, marginBottom: 16 }}>
+        <div className="card" style={{ marginBottom: 16 }}>
           <div className="card__head"><h2>Two-step sign-in</h2></div>
           <div className="card__body stack">
             {justEnabled && codesLeft === 0 && (
               <p className="notice">Two-step sign-in is on. One more thing: create your recovery codes below, so you can still get in if you lose your phone.</p>
             )}
+            <p className="row" style={{ margin: 0 }}>
+              <span className="badge badge--green">On</span>
+              <span className="small muted">{codesLeft} recovery code{codesLeft === 1 ? '' : 's'} left</span>
+            </p>
             <p className="small muted" style={{ margin: 0 }}>
               On{twoFactorSince ? ` since ${fmtDate(twoFactorSince)}` : ''}. You enter a code from your authenticator app each time you sign in.
               To move to a new phone, ask an admin to reset it, then set it up again when you next sign in.
@@ -49,7 +53,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </div>
         </div>
       )}
-      <div className="card" style={{ maxWidth: 480 }}>
+      <div className="card" >
         <div className="card__head"><h2>Change password</h2></div>
         <div className="card__body">
           <ActionForm action={changeOwnPassword}>
@@ -70,6 +74,6 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </ActionForm>
         </div>
       </div>
-    </Shell>
+    </div></Shell>
   );
 }

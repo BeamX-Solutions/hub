@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 import { AuthShell } from '@/components/AuthShell';
 import { Brand } from '@/components/Brand';
+import { CodeInput } from '@/components/CodeInput';
+import { Steps } from '@/components/ui';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { getPendingUser } from '@/lib/auth';
 import { otpauthUrl } from '@/lib/totp';
@@ -25,36 +27,36 @@ export default async function TwoFactorSetupPage() {
       <Brand sub="BeamX Solutions" />
       <h1>Set up two-step sign-in</h1>
       <p className="muted">
-        Team accounts need a code from your phone as well as your password. It takes a minute, and you only do it once.
+        Add a second step so only you can sign in, even if your password leaks. It takes a minute, and you only do it once.
       </p>
-      <ol className="steps">
-        <li>
-          Install an authenticator app if you don&rsquo;t have one: Google Authenticator, Microsoft Authenticator,
-          1Password or similar.
-        </li>
-        <li>
-          In the app, add an account and scan this code:
+      <Steps steps={['Install', 'Scan', 'Confirm']} current={2} />
+      <section className="setup-step">
+        <h2>1. Install an authenticator app</h2>
+        <p className="small muted">Google Authenticator, Microsoft Authenticator, 1Password, or any other authenticator app on your phone.</p>
+      </section>
+      <section className="setup-step">
+        <h2>2. Scan the QR code</h2>
+        <div className="setup-qr">
           <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} role="img" aria-label="QR code for your authenticator app" />
-          <details className="disclosure">
-            <summary className="small"><span className="btn btn--link">Can&rsquo;t scan it?</span></summary>
-            <p className="small">Choose &ldquo;enter a setup key&rdquo; in the app and type:</p>
-            <p className="mono secret-key">{secret.match(/.{1,4}/g)?.join(' ')}</p>
-          </details>
-        </li>
-        <li>Enter the 6-digit code the app now shows for Hub.</li>
-      </ol>
-      <ActionForm action={confirmTwoFactorSetup} reset={false}>
-        <div className="field">
-          <label htmlFor="code">Code from the app</label>
-          <input
-            id="code" name="code" required autoComplete="one-time-code" inputMode="numeric"
-            pattern="\d{3}\s?\d{3}" maxLength={7} className="code-input" spellCheck={false}
-          />
+          <div className="small muted">
+            Point your authenticator app&rsquo;s scanner at this code.
+            <details className="disclosure" style={{ marginTop: 8 }}>
+              <summary><span className="btn btn--link">Can&rsquo;t scan it?</span></summary>
+              <p className="small">Choose &ldquo;enter a setup key&rdquo; in the app and type:</p>
+              <p className="mono secret-key key-chip">{secret.match(/.{1,4}/g)?.join(' ')}</p>
+            </details>
+          </div>
         </div>
-        <SubmitButton pending="Checking…">Turn on and continue</SubmitButton>
-      </ActionForm>
-      <p className="small" style={{ marginTop: 16 }}>
-        Setting up {user.email}. <Link href="/login">Not you?</Link>
+      </section>
+      <section className="setup-step">
+        <h2>3. Enter the 6-digit code</h2>
+        <ActionForm action={confirmTwoFactorSetup} reset={false}>
+          <CodeInput allowRecovery={false} autoFocus={false} />
+          <div><SubmitButton pending="Checking…">Turn on and continue</SubmitButton></div>
+        </ActionForm>
+      </section>
+      <p className="small muted" style={{ marginTop: 18 }}>
+        Setting up {user.name} · <Link href="/login">Not you?</Link>
       </p>
     </AuthShell>
   );

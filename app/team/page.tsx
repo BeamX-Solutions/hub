@@ -1,13 +1,14 @@
 import Link from 'next/link';
+import { ExpiryBadge } from '@/components/ExpiryBadge';
 import { Timeline } from '@/components/Timeline';
-import { DueDate, Empty, PageHead, PriorityBadge, RequestStatusBadge, TaskStatusBadge } from '@/components/ui';
+import { DueDate, Empty, PageHead, PriorityBadge } from '@/components/ui';
 import { recentActivity } from '@/lib/activity';
 import { staffPage } from '@/lib/auth';
 import { dayISO, timeAgo, todayISO } from '@/lib/format';
-import { listRequestsForTeam, requestCounts } from '@/lib/requests';
+import { taskStatusLabel } from '@/lib/labels';
 import { kindLabel, listRenewals } from '@/lib/renewals';
+import { listRequestsForTeam, requestCounts } from '@/lib/requests';
 import { listTasks } from '@/lib/tasks';
-import { ExpiryBadge } from './renewals/parts';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -35,59 +36,75 @@ export default async function TeamDashboard() {
       <PageHead title={`${greeting}, ${me.name.split(' ')[0]}`} sub="Here is what needs attention." />
 
       <div className="stats">
-        <Link href="/team/requests?view=new" className="card stat">
-          <div className="small muted">New requests</div><div className="stat__value">{counts.new}</div>
+        <Link href="/team/requests?view=new" className="card stat stat--blue">
+          <div className="muted">New requests</div><div className="stat__value">{counts.new}</div>
         </Link>
         <Link href="/team/tasks?who=mine" className="card stat">
-          <div className="small muted">My open tasks</div><div className="stat__value">{myOpen.length}</div>
+          <div className="muted">My open tasks</div><div className="stat__value">{myOpen.length}</div>
         </Link>
-        <Link href="/team/tasks" className="card stat">
-          <div className="small muted">Overdue tasks</div>
-          <div className="stat__value" style={overdue.length ? { color: 'var(--danger)' } : undefined}>{overdue.length}</div>
+        <Link href="/team/tasks" className={`card stat ${overdue.length ? 'stat--red' : ''}`}>
+          <div className="muted">Overdue</div><div className="stat__value">{overdue.length}</div>
         </Link>
-        <Link href="/team/requests?view=awaiting_client" className="card stat">
-          <div className="small muted">Awaiting client</div><div className="stat__value">{counts.awaiting_client}</div>
+        <Link href="/team/tasks?who=none" className="card stat">
+          <div className="muted">Unassigned</div><div className="stat__value">{unassigned.length}</div>
         </Link>
       </div>
 
-      <div className="grid2">
+      <div className="cols2">
+        <div className="card">
+          <div className="card__head"><h2>My tasks</h2><Link href="/team/tasks?who=mine" className="small">Tasks board</Link></div>
+          {myOpen.length === 0 ? <Empty>Nothing assigned to you. {unassigned.length > 0 && <Link href="/team/tasks?who=none">Pick up an unassigned task</Link>}</Empty> : (
+            <ul className="list">
+              {myOpen.slice(0, 8).map((t) => (
+                <li key={t.id} className="row row--between">
+                  <div className="grow">
+                    <Link href={`/team/tasks/${t.id}`} className="item-title">{t.title}</Link>
+                    <div className="meta"><span>{t.client_name ?? 'Internal'}</span><span>{taskStatusLabel[t.status]}</span></div>
+                  </div>
+                  <PriorityBadge priority={t.priority} showNormal />
+                  {t.due_on && <DueDate due={t.due_on} />}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card__head"><h2>New requests</h2><Link href="/team/requests" className="small">All requests</Link></div>
+          {newRequests.length === 0 ? <Empty>No new requests. Nice.</Empty> : (
+            <ul className="list">
+              {newRequests.slice(0, 8).map((r) => (
+                <li key={r.id} className="row row--between">
+                  <div className="grow">
+                    <Link href={`/team/requests/${r.id}`} className="item-title">{r.title}</Link>
+                    <div className="meta"><span>{r.client_name}</span></div>
+                  </div>
+                  <PriorityBadge priority={r.priority} showNormal />
+                  <span className="small faint nowrap">{timeAgo(r.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
         <div className="stack">
-          <div className="card">
-            <div className="card__head"><h2>My tasks</h2><Link href="/team/tasks?who=mine" className="small">Board</Link></div>
-            {myOpen.length === 0 ? <Empty>Nothing assigned to you. {unassigned.length > 0 && <Link href="/team/tasks?who=none">Pick up an unassigned task</Link>}</Empty> : (
+          {overdue.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Overdue</h2></div>
               <ul className="list">
-                {myOpen.slice(0, 12).map((t) => (
+                {overdue.map((t) => (
                   <li key={t.id} className="row row--between">
                     <div className="grow">
                       <Link href={`/team/tasks/${t.id}`} className="item-title">{t.title}</Link>
-                      <div className="meta"><span>{t.client_name ?? 'Internal'}</span>{t.due_on && <DueDate due={t.due_on} />}</div>
+                      <div className="meta"><span>{t.client_name ?? 'Internal'}</span><span>{taskStatusLabel[t.status]}</span><span>{t.assignee_name ?? 'Unassigned'}</span></div>
                     </div>
-                    <PriorityBadge priority={t.priority} />
-                    <TaskStatusBadge status={t.status} />
+                    <PriorityBadge priority={t.priority} showNormal />
+                    <DueDate due={t.due_on} />
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="card__head"><h2>New requests</h2><Link href="/team/requests" className="small">All requests</Link></div>
-            {newRequests.length === 0 ? <Empty>No new requests. Nice.</Empty> : (
-              <ul className="list">
-                {newRequests.slice(0, 10).map((r) => (
-                  <li key={r.id} className="row row--between">
-                    <div className="grow">
-                      <Link href={`/team/requests/${r.id}`} className="item-title">{r.title}</Link>
-                      <div className="meta"><span>{r.client_name}</span><span>{timeAgo(r.created_at)}</span></div>
-                    </div>
-                    <PriorityBadge priority={r.priority} />
-                    <RequestStatusBadge status={r.status} team />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
+            </div>
+          )}
           {renewals.length > 0 && (
             <div className="card">
               <div className="card__head"><h2>Renewals due</h2><Link href="/team/renewals" className="small">All renewals</Link></div>
@@ -104,21 +121,8 @@ export default async function TeamDashboard() {
               </ul>
             </div>
           )}
-
-          {overdue.length > 0 && (
-            <div className="card">
-              <div className="card__head"><h2>Overdue</h2></div>
-              <ul className="list">
-                {overdue.map((t) => (
-                  <li key={t.id} className="row row--between">
-                    <div className="grow">
-                      <Link href={`/team/tasks/${t.id}`} className="item-title">{t.title}</Link>
-                      <div className="meta"><span>{t.assignee_name ?? 'Unassigned'}</span><span>{t.client_name ?? 'Internal'}</span><DueDate due={t.due_on} /></div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          {overdue.length === 0 && renewals.length === 0 && (
+            <div className="card"><Empty>Nothing overdue and no renewals due. All clear.</Empty></div>
           )}
         </div>
 

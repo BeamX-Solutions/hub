@@ -11,7 +11,7 @@ export default async function NewCredentialPage({ searchParams }: { searchParams
   const [clients, projects] = await Promise.all([clientOptions(), projectOptions()]);
   const defaultClientId = /^\d+$/.test(client ?? '') ? Number(client) : null;
   return (
-    <>
+    <div className="narrow-form">
       <PageHead title="Add a login" crumbs={<Link href="/team/vault">Vault</Link>}
         sub="The password, 2FA key and notes are encrypted. Only the team can see this, and only by revealing it." />
       <div className="card" style={{ maxWidth: 760 }}>
@@ -19,6 +19,6 @@ export default async function NewCredentialPage({ searchParams }: { searchParams
           <CredentialForm clients={clients} projects={projects} defaultClientId={defaultClientId} />
         </div>
       </div>
-    </>
+    </div>
   );
 }

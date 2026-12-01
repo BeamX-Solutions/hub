@@ -9,7 +9,9 @@ export type Activity = {
   actor_kind: 'staff' | 'client' | null;
   kind: string;
   summary: string;
+  detail: string | null;
   request_id: number | null;
+  request_title: string | null;
   task_id: number | null;
   client_visible: boolean;
   created_at: Date;
@@ -20,19 +22,21 @@ export async function logActivity(a: {
   actorId: number | null;
   kind: string;
   summary: string;
+  detail?: string | null;
   requestId?: number | null;
   taskId?: number | null;
   clientVisible?: boolean;
 }) {
-  await db()`insert into activity (client_id, actor_id, kind, summary, request_id, task_id, client_visible)
-             values (${a.clientId}, ${a.actorId}, ${a.kind}, ${a.summary}, ${a.requestId ?? null}, ${a.taskId ?? null}, ${a.clientVisible ?? false})`;
+  await db()`insert into activity (client_id, actor_id, kind, summary, detail, request_id, task_id, client_visible)
+             values (${a.clientId}, ${a.actorId}, ${a.kind}, ${a.summary}, ${a.detail ?? null}, ${a.requestId ?? null}, ${a.taskId ?? null}, ${a.clientVisible ?? false})`;
 }
 
 const select = (sql: ReturnType<typeof db>) => sql`
-  select a.*, c.name as client_name, u.name as actor_name, u.kind as actor_kind
+  select a.*, c.name as client_name, u.name as actor_name, u.kind as actor_kind, rq.title as request_title
   from activity a
   left join clients c on c.id = a.client_id
-  left join users u on u.id = a.actor_id`;
+  left join users u on u.id = a.actor_id
+  left join requests rq on rq.id = a.request_id`;
 
 /** A client's timeline. Clients only ever get the client_visible entries. */
 export async function clientActivity(clientId: number, opts: { visibleOnly: boolean; limit?: number }): Promise<Activity[]> {
@@ -45,4 +49,13 @@ export async function clientActivity(clientId: number, opts: { visibleOnly: bool
 export async function recentActivity(limit = 30): Promise<Activity[]> {
   const sql = db();
   return sql<Activity[]>`${select(sql)} order by a.created_at desc limit ${limit}`;
+}
+
+/** A request's client-visible history (opened, status changes), newest first. Scoped to the client in the query. */
+export async function requestHistory(requestId: number, clientId: number): Promise<Activity[]> {
+  const sql = db();
+  return sql<Activity[]>`${select(sql)}
+    where a.request_id = ${requestId} and a.client_id = ${clientId} and a.client_visible
+      and a.kind in ('request_created', 'request_status')
+    order by a.created_at desc, a.id desc limit 30`;
 }

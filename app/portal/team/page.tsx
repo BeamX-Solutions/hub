@@ -2,8 +2,6 @@ import { redirect } from 'next/navigation';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { PageHead } from '@/components/ui';
 import { clientPage } from '@/lib/auth';
-import { timeAgo } from '@/lib/format';
-import { roleLabel } from '@/lib/labels';
 import { listClientUsers } from '@/lib/users';
 import { inviteColleague, manageColleague } from '../actions';
 
@@ -19,16 +17,18 @@ export default async function PortalTeam() {
       <PageHead title="Your team" sub={`People at ${me.clientName} who can use this portal.`} />
       <div className="grid2">
         <div className="card">
+          <div className="card__head"><h2>Colleagues</h2></div>
           <ul className="list">
             {users.map((u) => (
               <li key={u.id} className="row row--between">
                 <div className="grow">
                   <div className="item-title">{u.name}{u.id === me.id && <span className="faint small"> (you)</span>}</div>
-                  <div className="meta">
-                    <span>{u.email}</span><span>{roleLabel[u.role]}</span>
-                    <span>{!u.active ? 'Paused' : !u.has_password ? 'Invite not accepted yet' : u.last_login_at ? `Last seen ${timeAgo(u.last_login_at)}` : 'Never signed in'}</span>
-                  </div>
+                  <div className="meta"><span>{u.email}</span></div>
                 </div>
+                {!u.active ? <span className="badge badge--red">No access</span>
+                  : !u.has_password ? <span className="badge badge--amber">Invited</span>
+                  : u.role === 'client_admin' ? <span className="badge badge--green">Admin</span>
+                  : <span className="badge badge--grey">Member</span>}
                 {u.id !== me.id && (
                   <div className="row">
                     {u.active && !u.has_password && (

@@ -8,7 +8,7 @@ import { resetTwoFactor } from '@/lib/twofactor';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { ROLES, roleLabel, type UserRole } from '@/lib/labels';
 import {
-  countActiveAdmins, createUser, getUser, getUserByEmail, renameUser, setActive, setRole, type User,
+  cancelInvite, countActiveAdmins, createUser, getUser, getUserByEmail, renameUser, setActive, setRole, type User,
 } from '@/lib/users';
 import { firstError, v } from '@/lib/validation';
 
@@ -103,6 +103,10 @@ export async function manageUser(_prev: FormState, form: FormData): Promise<Form
     case 'activate':
       await setActive(target.id, true);
       return done(`${target.name} can sign in again.`);
+    case 'cancel':
+      if (target.has_password) return fail(`${target.name} has already accepted. Use ${target.kind === 'staff' ? 'Pause' : 'Remove access'} instead.`);
+      if (!(await cancelInvite(target.id))) return fail('Could not cancel that invite. Refresh and try again.');
+      return done(`Invite for ${target.email} cancelled. The link no longer works.`);
     default:
       return fail('Unknown change.');
   }

@@ -5,7 +5,7 @@ import { endSession, finishTwoFactor, getPendingUser, getSession, signInAfterPas
 import { sendMail } from '@/lib/email';
 import { fail, success, type FormState } from '@/lib/forms';
 import { safeNext, sessionConfigured } from '@/lib/session';
-import { LOCK_MINUTES, checkSecondFactor, confirmTotpSetup } from '@/lib/twofactor';
+import { LOCK_MINUTES, checkSecondFactor, codeFromForm, confirmTotpSetup } from '@/lib/twofactor';
 import {
   MIN_PASSWORD, TOKEN_DAYS, findLogin, getUser, getUserByEmail, issueToken, redeemToken, setPassword,
 } from '@/lib/users';
@@ -84,7 +84,7 @@ export async function changeOwnPassword(_prev: FormState, form: FormData): Promi
 export async function verifyTwoFactor(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await getPendingUser();
   if (!user || !user.totp_enabled) return fail('That took too long. Please sign in again.');
-  const result = await checkSecondFactor(user.id, String(form.get('code') ?? ''));
+  const result = await checkSecondFactor(user.id, codeFromForm(form));
   if (result === 'locked') return fail(`Too many wrong codes. Try again in ${LOCK_MINUTES} minutes, or ask an admin to reset your two-step sign-in.`);
   if (result === 'wrong') { await slow(); return fail('That code is not right. Check your app and try again.'); }
   await finishTwoFactor(user);
@@ -95,7 +95,7 @@ export async function confirmTwoFactorSetup(_prev: FormState, form: FormData): P
   const user = await getPendingUser();
   if (!user) return fail('That took too long. Please sign in again.');
   if (user.totp_enabled) redirect('/two-factor');
-  if (!(await confirmTotpSetup(user.id, String(form.get('code') ?? '')))) {
+  if (!(await confirmTotpSetup(user.id, codeFromForm(form)))) {
     await slow();
     return fail('That code is not right. Make sure you scanned the code above, then enter the 6 digits your app shows now.');
   }

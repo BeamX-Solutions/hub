@@ -22,6 +22,16 @@ export const categoryLabel: Record<Category, string> = {
   other: 'Other',
 };
 
+/** Short pill text and colour for each category (vault list). */
+export const categoryShort: Record<Category, string> = {
+  hosting: 'Hosting', domain: 'Domain', cms: 'CMS', email: 'Email', database: 'Database',
+  analytics: 'Analytics', social: 'Social', payment: 'Payments', other: 'Other',
+};
+export const categoryTone: Record<Category, string> = {
+  hosting: 'violet', domain: 'grey', cms: 'amber', email: 'blue', database: 'violet',
+  analytics: 'blue', social: 'orange', payment: 'green', other: 'grey',
+};
+
 export type Credential = {
   id: number;
   client_id: number | null;
@@ -38,17 +48,25 @@ export type Credential = {
   updated_at: Date;
   updated_by_name: string | null;
   archived_at: Date | null;
+  last_revealed_by: string | null;
+  last_revealed_at: Date | null;
 };
 
 const cols = (sql: ReturnType<typeof db>) => sql`
   c.id, c.client_id, cl.name as client_name, c.project_id, p.name as project_name, c.label, c.category, c.url, c.username,
   (c.password is not null) as has_password, (c.totp_secret is not null) as has_totp, (c.notes is not null) as has_notes,
-  c.updated_at, u.name as updated_by_name, c.archived_at`;
+  c.updated_at, u.name as updated_by_name, c.archived_at,
+  lr.user_name as last_revealed_by, lr.created_at as last_revealed_at`;
 const joins = (sql: ReturnType<typeof db>) => sql`
   credentials c
   left join clients cl on cl.id = c.client_id
   left join projects p on p.id = c.project_id
-  left join users u on u.id = c.updated_by`;
+  left join users u on u.id = c.updated_by
+  left join lateral (
+    select ru.name as user_name, e.created_at from credential_events e left join users ru on ru.id = e.user_id
+    where e.credential_id = c.id and e.action in ('reveal_password', 'reveal_notes', 'view_code')
+    order by e.created_at desc limit 1
+  ) lr on true`;
 
 export async function listCredentials(f: { clientId?: number | null; internal?: boolean; category?: Category | null; q?: string | null; archived?: boolean }): Promise<Credential[]> {
   const sql = db();
@@ -150,6 +168,7 @@ export async function revealSecret(id: number, kind: RevealKind, userId: number)
 export type VaultEvent = {
   id: number;
   credential_id: number | null;
+  client_name: string | null;
   user_name: string | null;
   action: 'reveal_password' | 'reveal_notes' | 'view_code' | 'created' | 'updated' | 'archived' | 'restored' | 'deleted';
   label: string;
@@ -171,11 +190,18 @@ async function logEvent(credentialId: number | null, userId: number, action: Vau
   await db()`insert into credential_events (credential_id, user_id, action, label) values (${credentialId}, ${userId}, ${action}, ${label})`;
 }
 
-export async function listEvents(f: { credentialId?: number; limit?: number }): Promise<VaultEvent[]> {
+export async function listEvents(f: { credentialId?: number; clientId?: number | null; internal?: boolean; revealsOnly?: boolean; limit?: number }): Promise<VaultEvent[]> {
   const sql = db();
   return sql<VaultEvent[]>`
-    select e.id, e.credential_id, u.name as user_name, e.action, e.label, e.created_at
-    from credential_events e left join users u on u.id = e.user_id
-    ${f.credentialId ? sql`where e.credential_id = ${f.credentialId}` : sql``}
+    select e.id, e.credential_id, cl.name as client_name, u.name as user_name, e.action, e.label, e.created_at
+    from credential_events e
+    left join users u on u.id = e.user_id
+    left join credentials c on c.id = e.credential_id
+    left join clients cl on cl.id = c.client_id
+    where true
+      ${f.credentialId ? sql`and e.credential_id = ${f.credentialId}` : sql``}
+      ${f.clientId ? sql`and c.client_id = ${f.clientId}` : sql``}
+      ${f.internal ? sql`and e.credential_id is not null and c.client_id is null` : sql``}
+      ${f.revealsOnly ? sql`and e.action in ('reveal_password', 'reveal_notes', 'view_code')` : sql``}
     order by e.created_at desc limit ${f.limit ?? 100}`;
 }

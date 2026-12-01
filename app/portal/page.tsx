@@ -22,7 +22,7 @@ export default async function PortalHome() {
 
   return (
     <>
-      <PageHead title={`Hi ${me.name.split(' ')[0]}`} sub={`Your BeamX workspace for ${me.clientName}.`}>
+      <PageHead title={`Your BeamX workspace for ${me.clientName}.`}>
         <Link href="/portal/requests/new" className="btn">New request</Link>
       </PageHead>
 
@@ -41,12 +41,12 @@ export default async function PortalHome() {
           ) : (
             <ul className="list">
               {open.map((r) => (
-                <li key={r.id} className="row row--between">
+                <li key={r.id} className={`row row--between ${r.status === 'awaiting_client' ? 'row--attention' : ''}`}>
                   <div className="grow">
                     <Link href={`/portal/requests/${r.id}`} className="item-title">{r.title}</Link>
-                    <div className="meta"><span>#{r.id}</span><span>updated {timeAgo(r.updated_at)}</span></div>
                   </div>
                   <RequestStatusBadge status={r.status} />
+                  <span className="small faint nowrap" style={{ minWidth: 84, textAlign: 'right' }}>{timeAgo(r.updated_at)}</span>
                 </li>
               ))}
             </ul>

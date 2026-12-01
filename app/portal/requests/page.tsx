@@ -26,17 +26,15 @@ export default async function PortalRequests({ searchParams }: { searchParams: P
         {requests.length === 0 ? <Empty>{closed ? 'No closed requests yet.' : 'No open requests.'}</Empty> : (
           <ul className="list">
             {requests.map((r) => (
-              <li key={r.id} className="row row--between">
+              <li key={r.id} className={`row row--between ${r.status === 'awaiting_client' ? 'row--attention' : ''}`}>
                 <div className="grow">
                   <Link href={`/portal/requests/${r.id}`} className="item-title">{r.title}</Link>
-                  <div className="meta">
-                    <span>#{r.id}</span>
-                    {r.project_name && <span>{r.project_name}</span>}
-                    <span>{r.comment_count} {r.comment_count === 1 ? 'message' : 'messages'}</span>
-                    <span>{closed && r.closed_at ? `closed ${fmtDate(r.closed_at)}` : `updated ${timeAgo(r.updated_at)}`}</span>
-                  </div>
+                  {r.project_name && <div className="meta"><span>{r.project_name}</span></div>}
                 </div>
                 <RequestStatusBadge status={r.status} />
+                <span className="small faint nowrap" style={{ minWidth: 84, textAlign: 'right' }}>
+                  {closed && r.closed_at ? fmtDate(r.closed_at) : timeAgo(r.updated_at)}
+                </span>
               </li>
             ))}
           </ul>

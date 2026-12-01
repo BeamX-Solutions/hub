@@ -11,7 +11,7 @@ export default async function NewPortalRequest() {
   const me = await clientPage();
   const projects = await listProjects(me.clientId, false);
   return (
-    <>
+    <div className="narrow-form">
       <PageHead title="New request" crumbs={<Link href="/portal/requests">Requests</Link>}
         sub="Tell us what you need. The BeamX team is notified straight away and you can follow progress here." />
       <div className="card" style={{ maxWidth: 720 }}>
@@ -50,6 +50,6 @@ export default async function NewPortalRequest() {
           </ActionForm>
         </div>
       </div>
-    </>
+    </div>
   );
 }

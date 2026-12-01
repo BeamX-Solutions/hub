@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { Empty, PageHead } from '@/components/ui';
-import { Reveal } from '@/components/VaultReveal';
 import { staffPage } from '@/lib/auth';
 import { clientOptions } from '@/lib/clients';
 import { timeAgo } from '@/lib/format';
-import { CATEGORIES, categoryLabel, listCredentials, type Category } from '@/lib/vault';
+import { CATEGORIES, categoryLabel, categoryShort, categoryTone, listCredentials, type Category } from '@/lib/vault';
 
 export const metadata = { title: 'Vault' };
 
@@ -34,7 +33,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHead title="Vault" sub="Logins we keep for clients and for BeamX. Passwords stay hidden until you reveal them, and every reveal is logged.">
+      <PageHead title="Credentials vault" sub="Client logins, hosting and domains. Secrets stay hidden until you reveal them, and every reveal is logged.">
         {me.isAdmin && <Link href="/team/vault/log" className="btn btn--ghost">Access log</Link>}
         <Link href={clientId ? `/team/vault/new?client=${clientId}` : '/team/vault/new'} className="btn">Add login</Link>
       </PageHead>
@@ -71,26 +70,24 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
           <div className="table-wrap">
             <table className="table vault-table">
               <thead>
-                <tr><th>Login</th><th>Account</th><th>Username</th><th>Password</th><th>2FA code</th><th>Updated</th></tr>
+                <tr><th>Credential</th><th>Client</th><th>Type</th><th>2FA</th><th>Last revealed</th></tr>
               </thead>
               <tbody>
                 {rows.map((c) => (
                   <tr key={c.id}>
                     <td>
                       <Link href={`/team/vault/${c.id}`} className="item-title">{c.label}</Link>
-                      <div className="meta">
-                        <span>{categoryLabel[c.category]}</span>
-                        {c.url && <a href={c.url} target="_blank" rel="noopener noreferrer">{host(c.url)}</a>}
-                      </div>
+                      {(c.username || c.url) && <div className="small faint">{c.username ?? host(c.url!)}</div>}
                     </td>
                     <td>
-                      {c.client_name ?? <span className="badge badge--plain badge--blue">BeamX</span>}
+                      {c.client_name ?? 'BeamX (our own)'}
                       {c.project_name && <div className="small faint">{c.project_name}</div>}
                     </td>
-                    <td className="mono small">{c.username ?? <span className="faint">–</span>}</td>
-                    <td>{c.has_password ? <Reveal id={c.id} kind="password" label="Reveal" /> : <span className="faint small">None</span>}</td>
-                    <td>{c.has_totp ? <Reveal id={c.id} kind="code" label="Show code" /> : <span className="faint small">–</span>}</td>
-                    <td className="small faint nowrap">{timeAgo(c.updated_at)}</td>
+                    <td><span className={`badge badge--${categoryTone[c.category]}`}>{categoryShort[c.category]}</span></td>
+                    <td>{c.has_totp ? <span className="badge badge--green">On</span> : <span className="badge badge--grey">Off</span>}</td>
+                    <td className="small">
+                      {c.last_revealed_at ? <>{c.last_revealed_by ?? 'Former user'} · {timeAgo(c.last_revealed_at)}</> : <span className="faint">Never revealed</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>

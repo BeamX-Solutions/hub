@@ -2,6 +2,7 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import type { FormState } from '@/lib/forms';
+import { IconAlert, IconCheck } from './icons';
 
 type Action = (prev: FormState, form: FormData) => Promise<FormState>;
 
@@ -21,13 +22,16 @@ export function ActionForm({ action, children, className = 'form', reset = true 
 }
 
 export function FormMessage({ state }: { state: FormState }) {
-  if (state.error) return <p className="notice notice--error" role="alert">{state.error}</p>;
+  if (state.error) return <p className="notice notice--error" role="alert"><IconAlert /><span>{state.error}</span></p>;
   if (state.ok) {
     return (
       <div className="notice" role="status">
-        {state.ok}
-        {state.link && <CopyLink url={state.link} />}
-        {state.codes && <CodeList codes={state.codes} />}
+        <IconCheck />
+        <div className="notice__text">
+          {state.ok}
+          {state.link && <CopyLink url={state.link} />}
+          {state.codes && <CodeList codes={state.codes} />}
+        </div>
       </div>
     );
   }

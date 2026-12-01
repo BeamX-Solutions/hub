@@ -99,6 +99,11 @@ export async function setRole(id: number, role: UserRole) {
 export async function setActive(id: number, active: boolean) {
   await db()`update users set active = ${active}, session_epoch = session_epoch + 1 where id = ${id}`;
 }
+/** Deletes someone who was invited but never set a password. Returns false if they had already accepted. */
+export async function cancelInvite(id: number): Promise<boolean> {
+  const rows = await db()`delete from users where id = ${id} and password_hash is null returning id`;
+  return rows.length === 1;
+}
 export async function renameUser(id: number, name: string) {
   await db()`update users set name = ${name} where id = ${id}`;
 }

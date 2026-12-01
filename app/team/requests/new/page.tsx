@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ActionForm, SubmitButton } from '@/components/forms';
-import { PageHead } from '@/components/ui';
+import { PageHead, Steps } from '@/components/ui';
 import { clientOptions, listProjects } from '@/lib/clients';
 import { PRIORITIES, priorityLabel } from '@/lib/labels';
 import { createRequestAsStaff } from '../actions';
@@ -14,11 +14,12 @@ export default async function NewTeamRequest({ searchParams }: { searchParams: P
   const projects = selected ? await listProjects(selected.id, false) : [];
 
   return (
-    <>
+    <div className="narrow-form">
       <PageHead title="Log a request" crumbs={<Link href="/team/requests">Requests</Link>}
-        sub="For things a client asked for by phone, WhatsApp or email, so they are tracked here too." />
+        sub="For things clients ask by phone, WhatsApp or email." />
       <div className="card" style={{ maxWidth: 720 }}>
         <div className="card__body">
+          {clients.length > 0 && <Steps steps={['Client', 'Details']} current={selected ? 2 : 1} />}
           {clients.length === 0 ? (
             <p className="muted">Add a client first. <Link href="/team/clients/new">Add a client</Link></p>
           ) : !selected ? (
@@ -65,6 +66,6 @@ export default async function NewTeamRequest({ searchParams }: { searchParams: P
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }

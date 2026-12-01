@@ -103,6 +103,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   <input name="summary" required maxLength={300} placeholder="Log work done, e.g. Renewed SSL certificate" aria-label="Work done" className="grow" style={{ flex: 1, minWidth: 220 }} />
                   <SubmitButton className="btn btn--ghost" pending="Logging…">Log work</SubmitButton>
                 </div>
+                <input name="detail" maxLength={300} placeholder="Optional note, e.g. Routine maintenance" aria-label="Note" />
                 <label className="check small"><input type="checkbox" name="visible" defaultChecked /> Show in the client&apos;s work log</label>
               </ActionForm>
             </div>

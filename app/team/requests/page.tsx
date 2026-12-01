@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Empty, PageHead, PriorityBadge, RequestStatusBadge } from '@/components/ui';
+import { clientOptions } from '@/lib/clients';
 import { timeAgo } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES, REQUEST_STATUSES, requestStatusLabelTeam, type RequestStatus } from '@/lib/labels';
 import { listRequestsForTeam, requestCounts } from '@/lib/requests';
@@ -14,7 +15,7 @@ export default async function TeamRequests({ searchParams }: { searchParams: Pro
   const clientId = /^\d+$/.test(client ?? '') ? Number(client) : undefined;
   const view: View = (VIEWS as readonly string[]).includes(raw ?? '') ? (raw as View) : 'open';
   const statuses: RequestStatus[] | undefined = view === 'open' ? OPEN_REQUEST_STATUSES : view === 'all' ? undefined : [view];
-  const [requests, counts] = await Promise.all([listRequestsForTeam({ statuses, clientId }), requestCounts()]);
+  const [requests, counts, clients] = await Promise.all([listRequestsForTeam({ statuses, clientId }), requestCounts(), clientOptions()]);
   const openCount = OPEN_REQUEST_STATUSES.reduce((n, s) => n + counts[s], 0);
   const tabLabel = (t: View) => (t === 'open' ? 'Open' : t === 'all' ? 'All' : requestStatusLabelTeam[t]);
   // The counts are for all clients, so they are hidden while looking at one client.
@@ -25,6 +26,7 @@ export default async function TeamRequests({ searchParams }: { searchParams: Pro
       <PageHead title="Requests" sub={clientId && requests[0] ? <>For {requests[0].client_name} · <Link href="/team/requests">all clients</Link></> : 'Everything clients have asked for, newest activity first.'}>
         <Link href="/team/requests/new" className="btn">Log a request</Link>
       </PageHead>
+      <div className="tabs-row">
       <nav className="tabs" aria-label="Filter requests">
         {VIEWS.map((t) => (
           <Link key={t} href={`/team/requests?${new URLSearchParams({ ...(t !== 'open' && { view: t }), ...(clientId && { client: String(clientId) }) })}`} className="tab" aria-current={view === t ? 'page' : undefined}>
@@ -32,6 +34,15 @@ export default async function TeamRequests({ searchParams }: { searchParams: Pro
           </Link>
         ))}
       </nav>
+      <form action="/team/requests" className="tabs-row__filter">
+        {view !== 'open' && <input type="hidden" name="view" value={view} />}
+        <select name="client" defaultValue={clientId ?? ''} aria-label="Client" className="auto-submit">
+          <option value="">All clients</option>
+          {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <button className="btn btn--ghost btn--sm">Show</button>
+      </form>
+      </div>
       <div className="card">
         {requests.length === 0 ? (
           <Empty>No requests here.</Empty>
@@ -39,19 +50,19 @@ export default async function TeamRequests({ searchParams }: { searchParams: Pro
           <ul className="list">
             {requests.map((r) => (
               <li key={r.id}>
-                <div className="row row--between row--top">
+                <div className="row row--between">
                   <div className="grow">
                     <Link href={`/team/requests/${r.id}`} className="item-title">{r.title}</Link>
                     <div className="meta" style={{ marginTop: 3 }}>
-                      <span>#{r.id}</span>
-                      <span>{r.client_name}{r.project_name ? ` / ${r.project_name}` : ''}</span>
-                      <span>{r.comment_count} {r.comment_count === 1 ? 'message' : 'messages'}</span>
-                      <span>updated {timeAgo(r.updated_at)}</span>
+                      <span>{r.client_name}</span>
+                      {r.project_name && <span>{r.project_name}</span>}
+                      {r.comment_count > 0 && <span>{r.comment_count} {r.comment_count === 1 ? 'message' : 'messages'}</span>}
                     </div>
                   </div>
                   <div className="row">
-                    <PriorityBadge priority={r.priority} />
                     <RequestStatusBadge status={r.status} team />
+                    <PriorityBadge priority={r.priority} showNormal />
+                    <span className="small faint nowrap" style={{ minWidth: 84, textAlign: 'right' }}>{timeAgo(r.updated_at)}</span>
                   </div>
                 </div>
               </li>

@@ -24,7 +24,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const staffOptions = staff.filter((s) => s.active || s.id === task.assignee_id);
 
   return (
-    <>
+    <div className="narrow-form">
       <PageHead
         title={task.title}
         crumbs={<><Link href="/team/tasks">Tasks</Link> / #{task.id}</>}
@@ -51,6 +51,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           <ConfirmButton confirm="Delete this task for good?">Delete task</ConfirmButton>
         </QuickForm>
       </div>
-    </>
+    </div>
   );
 }

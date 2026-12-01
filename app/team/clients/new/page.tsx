@@ -8,7 +8,7 @@ export const metadata = { title: 'Add client' };
 
 export default function NewClientPage() {
   return (
-    <>
+    <div className="narrow-form">
       <PageHead title="Add a client" crumbs={<Link href="/team/clients">Clients</Link>}
         sub="Next you can add their projects and invite them to the portal." />
       <div className="card" style={{ maxWidth: 720 }}>
@@ -19,6 +19,6 @@ export default function NewClientPage() {
           </ActionForm>
         </div>
       </div>
-    </>
+    </div>
   );
 }

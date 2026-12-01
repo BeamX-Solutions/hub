@@ -233,3 +233,6 @@ create table if not exists renewal_reminders (
 
 alter table renewals           enable row level security;
 alter table renewal_reminders  enable row level security;
+
+-- ---- Design pass: an optional second line on work-log entries (e.g. "Routine maintenance") ----
+alter table activity add column if not exists detail text;

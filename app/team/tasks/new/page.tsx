@@ -16,7 +16,7 @@ export default async function NewTaskPage({ searchParams }: { searchParams: Prom
   const { client, status } = await searchParams;
   const [staff, clients, requests] = await Promise.all([listStaff(), clientOptions(), listRequestsForTeam({ statuses: OPEN_REQUEST_STATUSES })]);
   return (
-    <>
+    <div className="narrow-form">
       <PageHead title="New task" crumbs={<Link href="/team/tasks">Tasks</Link>} />
       <div className="card" style={{ maxWidth: 820 }}>
         <div className="card__body">
@@ -34,6 +34,6 @@ export default async function NewTaskPage({ searchParams }: { searchParams: Prom
           </ActionForm>
         </div>
       </div>
-    </>
+    </div>
   );
 }
