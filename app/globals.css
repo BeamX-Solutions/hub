@@ -257,6 +257,11 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
 .timeline .dot--client { background: var(--accent); }
 
 /* ---------- Auth pages ---------- */
+/* A single centred card (the "page not found" screen). */
+.center-page { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.center-page__card { width: 100%; max-width: 400px; padding: 28px; }
+.center-page__card .brand { padding: 0 0 18px; }
+
 /* Sign-in pages: brand panel on the left, form on the right. On phones the panel becomes a slim header. */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; background: var(--surface); }
 .auth__panel {
