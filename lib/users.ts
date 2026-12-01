@@ -19,10 +19,11 @@ export type User = {
   last_login_at: Date | null;
   created_at: Date;
   has_password: boolean;
+  totp_enabled: boolean;
 };
 
 export const MIN_PASSWORD = 10;
-const cols = (sql: ReturnType<typeof db>) => sql`id, email, name, kind, role, client_id, active, session_epoch, last_login_at, created_at, (password_hash is not null) as has_password`;
+const cols = (sql: ReturnType<typeof db>) => sql`id, email, name, kind, role, client_id, active, session_epoch, last_login_at, created_at, (password_hash is not null) as has_password, (totp_enabled_at is not null) as totp_enabled`;
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);

@@ -26,7 +26,7 @@ Every client-side page and action is scoped to the signed-in user's own client i
 
 ```bash
 npm install
-cp .env.example .env.local        # then fill in SESSION_SECRET (any long random string)
+cp .env.example .env.local        # then fill in SESSION_SECRET and ENCRYPTION_KEY (see the comments in the file)
 npm run db:local                  # terminal 1: local Postgres (no install needed), port 5433
 npm run db:setup                  # creates the tables
 npm run create-admin -- you@beamxsolutions.com "Your Name"   # prints a link to set your password
@@ -53,6 +53,7 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    - `DATABASE_URL`: the Supabase pooler string
    - `SITE_URL`: `https://hub.beamxsolutions.com`
    - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`). Don't reuse your local one.
+   - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets. Keep a copy somewhere safe and never change it: without it, every team member has to set up 2FA again.
    - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Hub <hub@beamxsolutions.com>`)
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
 
@@ -67,6 +68,8 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    6. Try forgot-password.
    7. Archive the test client when you're done.
 
+Team members set up two-step sign-in (an authenticator app) the first time they sign in. If the only admin loses their phone and their recovery codes, run `npm run reset-2fa -- them@beamxsolutions.com` with the production `DATABASE_URL` in front.
+
 `db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 
 ## Project layout
@@ -79,11 +82,11 @@ app/account/       change password (both sides)
 lib/               database access, sessions/auth, email, validation; one file per area
 components/        layouts (TeamShell, PortalShell), forms, badges, thread, timeline
 db/schema.sql      the whole schema; idempotent
-scripts/           db-setup, local-db, create-admin
+scripts/           db-setup, local-db, create-admin, reset-2fa
 middleware.ts      first gate: staff → /team, clients → /portal, everyone else → /login
 ```
 
 ## Next phases
 
-- **Phase 2:** credentials vault (AES-256-GCM, staff only, reveal audit log, mandatory 2FA for staff), calendar view, renewals tracker (domains, SSL, hosting) with reminders, time tracking, invoices.
+- **Phase 2:** two-step sign-in for staff (done), credentials vault (AES-256-GCM, staff only, reveal audit log), calendar view, renewals tracker (domains, SSL, hosting) with reminders, time tracking, invoices.
 - **Phase 3:** uptime monitoring, monthly client reports, internal wiki/SOPs, file attachments on requests.

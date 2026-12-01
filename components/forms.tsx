@@ -27,6 +27,7 @@ export function FormMessage({ state }: { state: FormState }) {
       <div className="notice" role="status">
         {state.ok}
         {state.link && <CopyLink url={state.link} />}
+        {state.codes && <CodeList codes={state.codes} />}
       </div>
     );
   }
@@ -76,6 +77,27 @@ export function CopyLink({ url }: { url: string }) {
         }}
       >
         {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  );
+}
+
+/** One-time codes shown once, with a button to copy them all. */
+export function CodeList({ codes }: { codes: string[] }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="codes">
+      <ul className="codes__list mono">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+      <button
+        type="button"
+        className="btn btn--ghost btn--sm"
+        onClick={async () => {
+          await navigator.clipboard.writeText(codes.join('\n'));
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy all'}
       </button>
     </div>
   );

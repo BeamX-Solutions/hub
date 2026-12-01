@@ -1,5 +1,5 @@
 import { manageUser } from '@/app/team/people/actions';
-import { ActionForm, SubmitButton } from './forms';
+import { ActionForm, ConfirmButton, SubmitButton } from './forms';
 import { timeAgo } from '@/lib/format';
 import { roleLabel, type UserRole } from '@/lib/labels';
 import type { User } from '@/lib/users';
@@ -27,6 +27,7 @@ export function UserRows({ users, roles, meId, action = manageUser }: {
             </div>
             {!u.active && <span className="badge badge--red">Paused</span>}
             {u.active && !u.has_password && <span className="badge badge--amber">Invited</span>}
+            {u.active && u.has_password && u.kind === 'staff' && !u.totp_enabled && <span className="badge badge--amber">No 2FA yet</span>}
           </div>
           <details className="disclosure" style={{ marginTop: 6 }}>
             <summary className="small"><span className="btn btn--link">Manage</span></summary>
@@ -52,6 +53,13 @@ export function UserRows({ users, roles, meId, action = manageUser }: {
                     {roles.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}
                   </select>
                   <SubmitButton className="btn btn--ghost btn--sm">Change role</SubmitButton>
+                </ActionForm>
+              )}
+              {u.kind === 'staff' && u.totp_enabled && u.id !== meId && (
+                <ActionForm action={action} className="row" reset={false}>
+                  <input type="hidden" name="id" value={u.id} />
+                  <input type="hidden" name="op" value="reset2fa" />
+                  <ConfirmButton confirm={`Turn off 2FA for ${u.name} and sign them out?`}>Reset two-step sign-in</ConfirmButton>
                 </ActionForm>
               )}
               <ActionForm action={action} className="row" reset={false}>

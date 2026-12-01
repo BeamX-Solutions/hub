@@ -17,8 +17,8 @@ const secret = () => process.env.SESSION_SECRET ?? '';
 /** Hub refuses to sign anyone in until a long SESSION_SECRET is set. */
 export const sessionConfigured = () => secret().length >= 32;
 
-async function sign(value: string): Promise<string> {
-  const key = await crypto.subtle.importKey('raw', enc.encode(`hub-session\n${secret()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+async function sign(value: string, context = 'hub-session'): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(`${context}\n${secret()}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(value)));
   return btoa(String.fromCharCode(...sig)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -47,6 +47,28 @@ export async function readSession(token: string | undefined): Promise<Token | nu
   if (!(Number(expires) > Date.now())) return null;
   if (!safeEqual(sig, await sign(parts.slice(0, 4).join('.')))) return null;
   return { kind, uid: Number(uid), epoch: Number(epoch), expires: Number(expires) };
+}
+
+// ---- Half-finished sign-in: password checked, 2FA code still needed ----
+// Token: userId.epoch.expires.signature, signed with a different context so it can never pass as a session.
+
+export const PENDING_COOKIE = 'hub_pending';
+export const PENDING_MINUTES = 10;
+export type PendingToken = { uid: number; epoch: number };
+
+export async function createPending(t: PendingToken): Promise<string> {
+  if (!sessionConfigured()) throw new Error('SESSION_SECRET is not set (needs at least 32 characters).');
+  const payload = `${t.uid}.${t.epoch}.${Date.now() + PENDING_MINUTES * 60_000}`;
+  return `${payload}.${await sign(payload, 'hub-pending')}`;
+}
+
+export async function readPending(token: string | undefined): Promise<PendingToken | null> {
+  if (!token || !sessionConfigured()) return null;
+  const parts = token.split('.');
+  if (parts.length !== 4 || !parts.slice(0, 3).every((p) => /^\d+$/.test(p))) return null;
+  if (!(Number(parts[2]) > Date.now())) return null;
+  if (!safeEqual(parts[3], await sign(parts.slice(0, 3).join('.'), 'hub-pending'))) return null;
+  return { uid: Number(parts[0]), epoch: Number(parts[1]) };
 }
 
 /** Home page for each side of the app. */

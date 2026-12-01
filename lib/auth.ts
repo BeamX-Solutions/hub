@@ -3,7 +3,10 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from './db';
 import type { UserRole } from './labels';
-import { SESSION_COOKIE, SESSION_HOURS, createSession, readSession, type Kind } from './session';
+import {
+  PENDING_COOKIE, PENDING_MINUTES, SESSION_COOKIE, SESSION_HOURS, createPending, createSession, readPending, readSession,
+  safeNext, type Kind,
+} from './session';
 import { getUser, type User } from './users';
 
 export type Session = {
@@ -26,6 +29,8 @@ export async function getSession(): Promise<Session | null> {
   if (!t) return null;
   const u = await getUser(t.uid).catch(() => null);
   if (!u || !u.active || u.session_epoch !== t.epoch || u.kind !== t.kind) return null;
+  // Staff must have two-step sign-in. Without it there is no session; signing in leads to setup.
+  if (u.kind === 'staff' && !u.totp_enabled) return null;
   let clientName: string | null = null;
   if (u.kind === 'client') {
     const [c] = await db()`select name, status from clients where id = ${u.client_id}`;
@@ -74,7 +79,42 @@ export async function requireClient(): Promise<Session & { clientId: number }> {
   return s as Session & { clientId: number };
 }
 
-/** Signs this user in on this browser. Server actions only. */
+/**
+ * After a correct password (login or set-password link). Clients are signed in straight away;
+ * staff get a short "pending" cookie and go on to the 2FA step, or to 2FA setup if they have none yet.
+ * Returns where to send them. Server actions only.
+ */
+export async function signInAfterPassword(u: User, next: unknown): Promise<string> {
+  if (u.kind === 'client') {
+    await startSession(u);
+    return safeNext(next, u.kind);
+  }
+  (await cookies()).set(PENDING_COOKIE, await createPending({ uid: u.id, epoch: u.session_epoch }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: PENDING_MINUTES * 60,
+  });
+  const n = typeof next === 'string' && next ? `?next=${encodeURIComponent(next)}` : '';
+  return `${u.totp_enabled ? '/two-factor' : '/two-factor/setup'}${n}`;
+}
+
+/** The staff member half-way through signing in (password done, 2FA code still to come), or null. */
+export async function getPendingUser(): Promise<User | null> {
+  const t = await readPending((await cookies()).get(PENDING_COOKIE)?.value);
+  if (!t) return null;
+  const u = await getUser(t.uid).catch(() => null);
+  return u && u.active && u.kind === 'staff' && u.session_epoch === t.epoch ? u : null;
+}
+
+/** Second step done: swap the pending cookie for a real session. */
+export async function finishTwoFactor(u: User) {
+  await startSession(u);
+  (await cookies()).delete({ name: PENDING_COOKIE, path: '/' });
+}
+
+/** Signs this user in on this browser. Staff must have passed 2FA first. Server actions only. */
 export async function startSession(u: User) {
   const token = await createSession({ kind: u.kind, uid: u.id, epoch: u.session_epoch });
   (await cookies()).set(SESSION_COOKIE, token, {
@@ -87,5 +127,7 @@ export async function startSession(u: User) {
 }
 
 export async function endSession() {
-  (await cookies()).delete({ name: SESSION_COOKIE, path: '/' });
+  const jar = await cookies();
+  jar.delete({ name: SESSION_COOKIE, path: '/' });
+  jar.delete({ name: PENDING_COOKIE, path: '/' });
 }

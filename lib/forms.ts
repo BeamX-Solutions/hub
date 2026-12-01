@@ -1,5 +1,5 @@
 /** What every form action returns. `key` changes on success so forms can reset themselves. */
-export type FormState = { ok?: string; error?: string; key?: number; link?: string };
+export type FormState = { ok?: string; error?: string; key?: number; link?: string; codes?: string[] };
 
 export const fail = (error: string): FormState => ({ error });
 export const success = (ok: string, extra: Partial<FormState> = {}): FormState => ({ ok, key: Date.now(), ...extra });

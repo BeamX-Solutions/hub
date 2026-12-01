@@ -5,18 +5,50 @@ import { TeamShell } from '@/components/TeamShell';
 import { PageHead } from '@/components/ui';
 import { getSession } from '@/lib/auth';
 import { roleLabel } from '@/lib/labels';
+import { fmtDate } from '@/lib/format';
+import { twoFactorStatus } from '@/lib/twofactor';
 import { MIN_PASSWORD } from '@/lib/users';
 import { changeOwnPassword } from '../(auth)/actions';
+import { createRecoveryCodes } from './actions';
 
 export const metadata = { title: 'Account' };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ twofactor?: string }> }) {
   const me = await getSession();
   if (!me) redirect('/login');
+  const justEnabled = (await searchParams).twofactor === 'new';
+  const staff = me.kind === 'staff';
+  const { since: twoFactorSince, codesLeft } = staff ? await twoFactorStatus(me.id) : { since: null, codesLeft: 0 };
   const Shell = me.kind === 'staff' ? TeamShell : PortalShell;
   return (
     <Shell me={me}>
       <PageHead title="Your account" sub={`${me.email} · ${roleLabel[me.role]}${me.clientName ? ` at ${me.clientName}` : ''}`} />
+      {staff && (
+        <div className="card" style={{ maxWidth: 480, marginBottom: 16 }}>
+          <div className="card__head"><h2>Two-step sign-in</h2></div>
+          <div className="card__body stack">
+            {justEnabled && codesLeft === 0 && (
+              <p className="notice">Two-step sign-in is on. One more thing: create your recovery codes below, so you can still get in if you lose your phone.</p>
+            )}
+            <p className="small muted" style={{ margin: 0 }}>
+              On{twoFactorSince ? ` since ${fmtDate(twoFactorSince)}` : ''}. You enter a code from your authenticator app each time you sign in.
+              To move to a new phone, ask an admin to reset it, then set it up again when you next sign in.
+            </p>
+            <p className="small" style={{ margin: 0 }}>
+              {codesLeft === 0
+                ? <strong>You have no recovery codes. Create some now.</strong>
+                : `Recovery codes left: ${codesLeft}.${codesLeft <= 3 ? ' Running low: create a new set.' : ''}`}
+            </p>
+            <ActionForm action={createRecoveryCodes}>
+              <div>
+                <SubmitButton className={codesLeft === 0 ? 'btn' : 'btn btn--ghost'} pending="Creating…">
+                  {codesLeft === 0 ? 'Create recovery codes' : 'Replace recovery codes'}
+                </SubmitButton>
+              </div>
+            </ActionForm>
+          </div>
+        </div>
+      )}
       <div className="card" style={{ maxWidth: 480 }}>
         <div className="card__head"><h2>Change password</h2></div>
         <div className="card__body">

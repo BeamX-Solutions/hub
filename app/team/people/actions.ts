@@ -2,7 +2,9 @@
 import { revalidatePath } from 'next/cache';
 import { requireStaff, type Session } from '@/lib/auth';
 import { getClient } from '@/lib/clients';
+import { sendMail } from '@/lib/email';
 import { sendInvite } from '@/lib/invites';
+import { resetTwoFactor } from '@/lib/twofactor';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { ROLES, roleLabel, type UserRole } from '@/lib/labels';
 import {
@@ -77,6 +79,23 @@ export async function manageUser(_prev: FormState, form: FormData): Promise<Form
       if (role === target.role) return fail(`${target.name} is already ${roleLabel[role].toLowerCase()}.`);
       await setRole(target.id, role);
       return done(`${target.name} is now ${roleLabel[role].toLowerCase()}. They have been signed out to pick up the change.`);
+    }
+    case 'reset2fa': {
+      if (target.kind !== 'staff') return fail('Two-step sign-in is only for team members.');
+      if (self) return fail('Ask another admin to reset your two-step sign-in, or use a recovery code.');
+      await resetTwoFactor(target.id);
+      await sendMail({
+        to: target.email,
+        subject: 'Your Hub two-step sign-in was reset',
+        heading: `Hi ${target.name.split(' ')[0]},`,
+        lines: [
+          `${me.name} reset two-step sign-in on your Hub account, and you have been signed out.`,
+          'Next time you sign in, you will be asked to set it up again with your authenticator app.',
+          `If you did not ask for this, tell ${me.name} straight away.`,
+        ],
+        action: { label: 'Sign in', path: '/login' },
+      });
+      return done(`Two-step sign-in reset for ${target.name}. They have been signed out and will set it up again when they next sign in.`);
     }
     case 'pause':
       await setActive(target.id, false);

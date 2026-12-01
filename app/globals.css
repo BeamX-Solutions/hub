@@ -277,3 +277,14 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
   .main { padding: 20px 16px 48px; }
   .fields2, .fields3 { grid-template-columns: 1fr; }
 }
+
+/* Two-step sign-in */
+.steps { margin: 0 0 18px; padding-left: 20px; font-size: 14px; line-height: 1.5; }
+.steps li { margin-bottom: 10px; }
+.qr { width: 184px; margin: 10px 0 8px; padding: 12px; background: #fff; border-radius: var(--radius); border: 1px solid var(--border); }
+.qr svg { display: block; width: 100%; height: auto; }
+.secret-key { font-size: 15px; letter-spacing: 1px; overflow-wrap: anywhere; user-select: all; }
+.code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 18px; letter-spacing: 3px; }
+.codes { margin-top: 10px; display: grid; gap: 8px; justify-items: start; }
+.codes__list { list-style: none; margin: 0; padding: 10px 14px; display: grid; grid-template-columns: repeat(2, auto); gap: 4px 24px;
+  background: var(--surface); color: var(--text); border-radius: 6px; border: 1px solid var(--border); font-size: 14px; }

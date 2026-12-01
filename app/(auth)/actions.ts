@@ -1,10 +1,11 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { endSession, getSession, startSession } from '@/lib/auth';
+import { endSession, finishTwoFactor, getPendingUser, getSession, signInAfterPassword, startSession } from '@/lib/auth';
 import { sendMail } from '@/lib/email';
 import { fail, success, type FormState } from '@/lib/forms';
-import { homeFor, safeNext, sessionConfigured } from '@/lib/session';
+import { safeNext, sessionConfigured } from '@/lib/session';
+import { LOCK_MINUTES, checkSecondFactor, confirmTotpSetup } from '@/lib/twofactor';
 import {
   MIN_PASSWORD, TOKEN_DAYS, findLogin, getUser, getUserByEmail, issueToken, redeemToken, setPassword,
 } from '@/lib/users';
@@ -21,8 +22,7 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     await slow();
     return fail('That email and password do not match. Please try again.');
   }
-  await startSession(user);
-  redirect(safeNext(form.get('next'), user.kind));
+  redirect(await signInAfterPassword(user, form.get('next')));
 }
 
 export async function logout() {
@@ -38,8 +38,7 @@ export async function setPasswordFromLink(_prev: FormState, form: FormData): Pro
   if (p.data !== form.get('confirm')) return fail('The two passwords do not match.');
   const user = await redeemToken(String(form.get('token') ?? ''), p.data);
   if (!user) return fail('This link has expired or has already been used. Ask for a new one.');
-  await startSession(user);
-  redirect(homeFor(user.kind));
+  redirect(await signInAfterPassword(user, null));
 }
 
 export async function requestReset(_prev: FormState, form: FormData): Promise<FormState> {
@@ -78,4 +77,30 @@ export async function changeOwnPassword(_prev: FormState, form: FormData): Promi
   const fresh = await getUser(me.id);
   if (fresh) await startSession(fresh); // stay signed in here; other devices are signed out
   return success('Password changed. Any other devices you were signed in on have been signed out.');
+}
+
+// ---- Two-step sign-in (staff). These rely on the short-lived pending cookie set after the password step. ----
+
+export async function verifyTwoFactor(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await getPendingUser();
+  if (!user || !user.totp_enabled) return fail('That took too long. Please sign in again.');
+  const result = await checkSecondFactor(user.id, String(form.get('code') ?? ''));
+  if (result === 'locked') return fail(`Too many wrong codes. Try again in ${LOCK_MINUTES} minutes, or ask an admin to reset your two-step sign-in.`);
+  if (result === 'wrong') { await slow(); return fail('That code is not right. Check your app and try again.'); }
+  await finishTwoFactor(user);
+  redirect(safeNext(form.get('next'), 'staff'));
+}
+
+export async function confirmTwoFactorSetup(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await getPendingUser();
+  if (!user) return fail('That took too long. Please sign in again.');
+  if (user.totp_enabled) redirect('/two-factor');
+  if (!(await confirmTotpSetup(user.id, String(form.get('code') ?? '')))) {
+    await slow();
+    return fail('That code is not right. Make sure you scanned the code above, then enter the 6 digits your app shows now.');
+  }
+  const fresh = await getUser(user.id);
+  if (!fresh) return fail('Please sign in again.');
+  await finishTwoFactor(fresh);
+  redirect('/account?twofactor=new');
 }

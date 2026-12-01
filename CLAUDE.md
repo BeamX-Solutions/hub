@@ -34,7 +34,7 @@ How to run and deploy: see README.md.
 
 ## Roadmap
 - **Phase 1 (done, 2026-12-01):** invite-link auth and roles (admin, staff, client_admin, client_member), requests with threads and internal notes, task board, clients and projects, activity/work log, dashboard, email notifications.
-- **Phase 2:** credentials vault, built in-app (the user's decision): AES-256-GCM with the key in an environment variable, staff only, hidden by default, every reveal audit-logged, TOTP seeds supported, mandatory 2FA for staff. Also: calendar view, renewals tracker (domains, SSL, hosting) with reminders, time tracking, invoices (build from requests or logged hours, client sees and downloads a PDF, mark paid; Paystack/Stripe later).
+- **Phase 2:** credentials vault, built in-app (the user's decision): AES-256-GCM with the key in an environment variable, staff only, hidden by default, every reveal audit-logged, TOTP seeds supported. Mandatory staff 2FA is built (branch `phase2-2fa`): TOTP secrets are encrypted with `ENCRYPTION_KEY` via `lib/crypto.ts`, which the vault should reuse. Staff without 2FA get no session (`getSession`), and after the password step they hold only a short-lived `hub_pending` cookie until they enter a code. Also: calendar view, renewals tracker (domains, SSL, hosting) with reminders, time tracking, invoices (build from requests or logged hours, client sees and downloads a PDF, mark paid; Paystack/Stripe later).
 - **Phase 3:** uptime monitoring, monthly client reports, internal wiki/SOPs, file attachments on requests (clients paste Drive links for now).
 
 ## Naming

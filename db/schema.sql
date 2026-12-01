@@ -124,3 +124,22 @@ create table if not exists activity (
 );
 create index if not exists activity_client on activity (client_id, created_at desc);
 create index if not exists activity_recent on activity (created_at desc);
+
+-- ---- Phase 2: two-step sign-in (TOTP). Required for staff. ----
+-- totp_secret is encrypted with ENCRYPTION_KEY (lib/crypto.ts). It is set when setup starts and
+-- only counts once totp_enabled_at is set. totp_last_step stops a code from being used twice.
+alter table users add column if not exists totp_secret      text;
+alter table users add column if not exists totp_enabled_at  timestamptz;
+alter table users add column if not exists totp_last_step   bigint;
+alter table users add column if not exists totp_failures    int not null default 0;
+alter table users add column if not exists totp_locked_until timestamptz;
+
+-- One-time recovery codes for when someone loses their phone. Only a hash is stored.
+create table if not exists recovery_codes (
+  id         serial primary key,
+  user_id    int not null references users(id) on delete cascade,
+  code_hash  text not null,
+  used_at    timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists recovery_codes_user on recovery_codes (user_id);
