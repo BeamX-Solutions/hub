@@ -29,8 +29,9 @@
   color-scheme: light;
 }
 
+/* Dark theme: follows the device unless someone picks light or dark (html[data-theme], set by ThemeSwitch). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #0f131a;
     --surface: #161b24;
     --surface-2: #1d2430;
@@ -57,6 +58,33 @@
     --shadow: none;
     color-scheme: dark;
   }
+}
+:root[data-theme='dark'] {
+  --bg: #0f131a;
+  --surface: #161b24;
+  --surface-2: #1d2430;
+  --border: #273040;
+  --border-strong: #354155;
+  --text: #e6e9ef;
+  --muted: #a0a9b8;
+  --faint: #737d8c;
+  --accent: #5a95ff;
+  --accent-hover: #7eacff;
+  --accent-soft: #15284a;
+  --accent-text: #0b1020;
+  --brand-navy: #5a95ff;
+  --danger: #ff6b61;
+  --danger-soft: #3a1a18;
+  --ok: #4cc287;
+  --ok-soft: #14301f;
+  --warn: #f0b44a;
+  --warn-soft: #33270f;
+  --violet: #a98bf5;
+  --violet-soft: #271f3d;
+  --internal: #2b2614;
+  --internal-border: #5c4e22;
+  --shadow: none;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -349,3 +377,17 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
 .secret__tools { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .secret-form { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; }
 @media (max-width: 780px) { .kv { grid-template-columns: 1fr; } .kv dt { padding-bottom: 0; border-top: 1px solid var(--border); } .kv dd { border-top: 0; padding-top: 4px; } }
+
+/* Light/dark switch */
+.theme-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); flex: none; }
+.theme-switch__btn {
+  width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--faint); cursor: pointer;
+}
+.theme-switch__btn:hover { color: var(--text); background: var(--surface-2); }
+.theme-switch__btn[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); }
+.theme-switch__btn svg { width: 15px; height: 15px; }
+.sidebar__actions { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.sidebar__actions .btn--nav { white-space: nowrap; }
+.sidebar__actions .theme-switch { margin-left: auto; }
+.auth__theme { display: flex; justify-content: flex-end; margin-bottom: 8px; }

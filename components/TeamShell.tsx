@@ -1,5 +1,6 @@
 import { Brand } from './Brand';
 import { NavLink } from './NavLink';
+import { ThemeSwitch } from './ThemeSwitch';
 import { logout } from '@/app/(auth)/actions';
 import { db } from '@/lib/db';
 import type { Session } from '@/lib/auth';
@@ -33,8 +34,11 @@ export async function TeamShell({ me, children }: { me: Session; children: React
             <div className="me__name">{me.name}</div>
             <div className="small faint">{me.isAdmin ? 'Admin' : 'Staff'}</div>
           </div>
-          <NavLink href="/account">Account</NavLink>
-          <form action={logout}><button className="btn btn--nav">Sign out</button></form>
+          <div className="sidebar__actions">
+            <NavLink href="/account">Account</NavLink>
+            <form action={logout}><button className="btn btn--nav">Sign out</button></form>
+            <ThemeSwitch />
+          </div>
         </div>
       </aside>
       <main className="main">{children}</main>

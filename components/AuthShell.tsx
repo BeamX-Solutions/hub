@@ -1,4 +1,5 @@
 import { BrandMark } from './Brand';
+import { ThemeSwitch } from './ThemeSwitch';
 
 const points = [
   { title: 'Send requests', text: 'Ask for a change or report a problem, and talk it through with the team.' },
@@ -32,7 +33,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <p className="auth__foot">Hub is BeamX Solutions&rsquo; client portal and team workspace.</p>
       </aside>
       <div className="auth__form">
-        <div className="auth__card">{children}</div>
+        <div className="auth__card">
+          <div className="auth__theme"><ThemeSwitch /></div>
+          {children}
+        </div>
       </div>
     </main>
   );

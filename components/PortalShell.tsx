@@ -1,5 +1,6 @@
 import { Brand } from './Brand';
 import { NavLink } from './NavLink';
+import { ThemeSwitch } from './ThemeSwitch';
 import { logout } from '@/app/(auth)/actions';
 import type { Session } from '@/lib/auth';
 
@@ -19,6 +20,7 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
           <div className="topbar__right">
             <NavLink href="/account">{me.name}</NavLink>
             <form action={logout}><button className="btn btn--ghost btn--sm">Sign out</button></form>
+            <ThemeSwitch />
           </div>
         </div>
       </header>

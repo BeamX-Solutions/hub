@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Montserrat } from 'next/font/google';
+import { cookies } from 'next/headers';
+import { THEME_COOKIE } from '@/lib/theme';
 import './globals.css';
 
 // Self-hosted by Next at build time: no request to Google when people use Hub.
@@ -19,9 +21,11 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // A saved light/dark choice (components/ThemeSwitch.tsx); without one, the device setting decides.
+  const theme = (await cookies()).get(THEME_COOKIE)?.value;
   return (
-    <html lang="en" className={montserrat.variable}>
+    <html lang="en" className={montserrat.variable} data-theme={theme === 'light' || theme === 'dark' ? theme : undefined}>
       <body>{children}</body>
     </html>
   );
