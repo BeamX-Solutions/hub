@@ -34,3 +34,6 @@ export const IconAlert = () => (
 export const IconInfo = () => (
   <svg {...base} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5h.01" /></svg>
 );
+export const IconTime = () => (
+  <svg {...base}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+);

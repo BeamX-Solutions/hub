@@ -634,3 +634,16 @@ input[type='text'], input[type='email'], input[type='password'], input[type='url
 .board { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: visible; }
 .column__empty { border: 1.5px dashed var(--border); border-radius: 10px; padding: 22px 10px; text-align: center; color: var(--faint); font-size: 13px; }
 @media (max-width: 1180px) { .board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; } }
+
+/* Time tracking */
+.nav-link__live { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+.timer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.timer--running { padding: 12px 14px; border-radius: 10px; background: var(--ok-soft); }
+.timer__clock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 22px; font-weight: 700; color: var(--ok); min-width: 92px; }
+.week-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.week-bar select { width: auto; }
+.time-day { display: flex; justify-content: space-between; padding: 12px 20px 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--faint); border-top: 1px solid var(--border); }
+section:first-child > .time-day { border-top: 0; }
+.time-amount { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table__total td { font-weight: 700; border-top: 2px solid var(--border); }

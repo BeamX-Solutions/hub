@@ -236,3 +236,38 @@ alter table renewal_reminders  enable row level security;
 
 -- ---- Design pass: an optional second line on work-log entries (e.g. "Routine maintenance") ----
 alter table activity add column if not exists detail text;
+
+-- ---- Phase 2: time tracking ----
+-- Time a team member spent, optionally on a client, project and task. client_id null = internal work.
+-- invoice_id is filled in once the time is billed (invoices come next); billed entries are then locked.
+create table if not exists time_entries (
+  id          serial primary key,
+  user_id     int not null references users(id) on delete cascade,
+  client_id   int references clients(id) on delete cascade,
+  project_id  int references projects(id) on delete set null,
+  task_id     int references tasks(id) on delete set null,
+  worked_on   date not null,
+  minutes     int not null check (minutes > 0 and minutes <= 1440),
+  note        text,
+  billable    boolean not null default true,
+  invoice_id  int,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists time_entries_user on time_entries (user_id, worked_on desc);
+create index if not exists time_entries_client on time_entries (client_id, worked_on desc);
+create index if not exists time_entries_task on time_entries (task_id);
+
+-- A running timer, at most one per person. Stopping it turns it into a time entry.
+create table if not exists time_timers (
+  user_id     int primary key references users(id) on delete cascade,
+  started_at  timestamptz not null default now(),
+  client_id   int references clients(id) on delete set null,
+  project_id  int references projects(id) on delete set null,
+  task_id     int references tasks(id) on delete set null,
+  note        text,
+  billable    boolean not null default true
+);
+
+alter table time_entries  enable row level security;
+alter table time_timers   enable row level security;

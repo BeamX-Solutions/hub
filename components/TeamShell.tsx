@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconClients, IconDashboard, IconPerson, IconRenewals, IconRequests, IconTasks, IconVault } from './icons';
+import { IconClients, IconDashboard, IconPerson, IconRenewals, IconRequests, IconTasks, IconTime, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
@@ -15,7 +15,8 @@ export async function TeamShell({ me, children }: { me: Session; children: React
     select (select count(*)::int from requests where status = 'new') as new_requests,
            (select count(*)::int from tasks where assignee_id = ${me.id} and status not in ('done', 'backlog')) as my_tasks,
            (select count(*)::int from renewals where stopped_at is null
-              and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due`;
+              and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
+           exists (select 1 from time_timers where user_id = ${me.id}) as timer_running`;
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -24,6 +25,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team" exact><span className="nav-link__label"><IconDashboard />Dashboard</span></NavLink>
           <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
           <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
+          <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>
           <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>

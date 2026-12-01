@@ -6,11 +6,12 @@ import { Empty, PageHead, PriorityBadge, RequestStatusBadge } from '@/components
 import { UserRows } from '@/components/UserRows';
 import { clientActivity } from '@/lib/activity';
 import { getClient, listProjects, type Project } from '@/lib/clients';
-import { timeAgo } from '@/lib/format';
+import { timeAgo, todayISO } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
 import { kindLabel, listRenewals } from '@/lib/renewals';
+import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
@@ -53,9 +54,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
-  const [projects, users, requests, activity, logins, renewals] = await Promise.all([
+  const monthStart = `${todayISO().slice(0, 7)}-01`;
+  const [projects, users, requests, activity, logins, renewals, time] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()),
   ]);
 
   return (
@@ -155,6 +157,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                   <div><SubmitButton className="btn btn--sm" pending="Adding…">Add project</SubmitButton></div>
                 </ActionForm>
               </details>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card__head"><h2>Time this month</h2><Link href={`/team/time/report?client=${client.id}&from=${monthStart}`} className="small">Report</Link></div>
+            <div className="card__body row" style={{ gap: 28 }}>
+              <div><div className="small muted">Total</div><div className="stat__value" style={{ fontSize: 22 }}>{fmtDuration(time.total)}</div></div>
+              <div><div className="small muted">Billable</div><div className="stat__value" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtDuration(time.billable)}</div></div>
             </div>
           </div>
 
