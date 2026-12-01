@@ -9,7 +9,9 @@ import type { Session } from '@/lib/auth';
 export async function TeamShell({ me, children }: { me: Session; children: React.ReactNode }) {
   const [counts] = await db()`
     select (select count(*)::int from requests where status = 'new') as new_requests,
-           (select count(*)::int from tasks where assignee_id = ${me.id} and status not in ('done', 'backlog')) as my_tasks`;
+           (select count(*)::int from tasks where assignee_id = ${me.id} and status not in ('done', 'backlog')) as my_tasks,
+           (select count(*)::int from renewals where stopped_at is null
+              and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due`;
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -22,6 +24,9 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           Tasks {counts.my_tasks > 0 && <span className="nav-link__count" title="Assigned to you">{counts.my_tasks}</span>}
         </NavLink>
         <NavLink href="/team/clients">Clients</NavLink>
+        <NavLink href="/team/renewals">
+          Renewals {counts.renewals_due > 0 && <span className="nav-link__count" title="Expired or due within 14 days">{counts.renewals_due}</span>}
+        </NavLink>
         <NavLink href="/team/vault">Vault</NavLink>
         {me.isAdmin && (
           <>

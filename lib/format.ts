@@ -9,6 +9,28 @@ export const fmtDateTime = (d: Date | string) =>
 export const fmtDay = (d: Date | string) =>
   new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+/** A date-only value with the year, e.g. "4 Dec 2026". */
+export const fmtDayYear = (d: Date | string) =>
+  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "in 3 days", "today", "2 days ago" for a number of days from today. */
+export function daysFromNow(days: number): string {
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return 'yesterday';
+  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+}
+
+/** Money as clients read it, e.g. "₦15,000" or "$120.50". */
+export function fmtMoney(amount: number | string, currency = 'NGN'): string {
+  const n = Number(amount);
+  try {
+    return new Intl.NumberFormat('en-NG', { style: 'currency', currency, maximumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n);
+  } catch {
+    return `${currency} ${n.toLocaleString('en-GB')}`;
+  }
+}
+
 /** Today's date in Lagos as YYYY-MM-DD, for comparing with due dates. */
 export const todayISO = () => new Date().toLocaleDateString('en-CA', { timeZone: tz });
 export const dayISO = (d: Date | string) => new Date(d).toISOString().slice(0, 10);

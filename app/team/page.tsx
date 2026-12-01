@@ -5,18 +5,21 @@ import { recentActivity } from '@/lib/activity';
 import { staffPage } from '@/lib/auth';
 import { dayISO, timeAgo, todayISO } from '@/lib/format';
 import { listRequestsForTeam, requestCounts } from '@/lib/requests';
+import { kindLabel, listRenewals } from '@/lib/renewals';
 import { listTasks } from '@/lib/tasks';
+import { ExpiryBadge } from './renewals/parts';
 
 export const metadata = { title: 'Dashboard' };
 
 export default async function TeamDashboard() {
   const me = await staffPage();
-  const [mine, all, newRequests, counts, activity] = await Promise.all([
+  const [mine, all, newRequests, counts, activity, renewals] = await Promise.all([
     listTasks({ assigneeId: me.id, doneDays: 0 }),
     listTasks({ doneDays: 0 }),
     listRequestsForTeam({ statuses: ['new'] }),
     requestCounts(),
     recentActivity(25),
+    listRenewals({ withinDays: 30 }),
   ]);
   const today = todayISO();
   const myOpen = mine.filter((t) => t.status !== 'done' && t.status !== 'backlog');
@@ -84,6 +87,23 @@ export default async function TeamDashboard() {
               </ul>
             )}
           </div>
+
+          {renewals.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Renewals due</h2><Link href="/team/renewals" className="small">All renewals</Link></div>
+              <ul className="list">
+                {renewals.slice(0, 6).map((r) => (
+                  <li key={r.id} className="row row--between">
+                    <div className="grow">
+                      <Link href={`/team/renewals/${r.id}`} className="item-title">{r.name}</Link>
+                      <div className="meta"><span>{kindLabel[r.kind]}</span><span>{r.client_name ?? 'BeamX'}</span>{r.auto_renew && <span>Auto-renews</span>}</div>
+                    </div>
+                    <ExpiryBadge r={r} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {overdue.length > 0 && (
             <div className="card">

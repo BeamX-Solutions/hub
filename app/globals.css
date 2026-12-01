@@ -391,3 +391,10 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
 .sidebar__actions .btn--nav { white-space: nowrap; }
 .sidebar__actions .theme-switch { margin-left: auto; }
 .auth__theme { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+
+/* Renewals */
+.expiry { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.renew-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0; }
+.renew-form input[type='date'] { width: auto; padding: 5px 8px; font-size: 13px; }
+.renew-form--compact .notice { flex-basis: 100%; }
+.renewals-table td { vertical-align: top; }

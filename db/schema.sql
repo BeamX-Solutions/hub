@@ -196,3 +196,40 @@ create index if not exists credential_events_recent on credential_events (create
 
 alter table credentials        enable row level security;
 alter table credential_events  enable row level security;
+
+-- ---- Phase 2: renewals tracker ----
+-- Domains, SSL certificates, hosting plans and other things that expire. client_id null = BeamX's own.
+create table if not exists renewals (
+  id                 serial primary key,
+  client_id          int references clients(id) on delete cascade,
+  project_id         int references projects(id) on delete set null,
+  kind               text not null default 'domain'
+                     check (kind in ('domain', 'ssl', 'hosting', 'email', 'software', 'other')),
+  name               text not null,                          -- e.g. "acmeltd.ng"
+  provider           text,                                   -- e.g. "Truehost"
+  expires_on         date not null,
+  auto_renew         boolean not null default false,
+  cost               numeric(12, 2),
+  currency           text not null default 'NGN',
+  notes              text,                                   -- team only
+  visible_to_client  boolean not null default true,          -- listed in the client's portal
+  last_renewed_on    date,
+  stopped_at         timestamptz,                            -- no longer tracked (cancelled, moved away)
+  created_by         int references users(id) on delete set null,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists renewals_due on renewals (expires_on) where stopped_at is null;
+create index if not exists renewals_client on renewals (client_id);
+
+-- Which reminder went out for which expiry date, so each stage (30/14/7/1 days, expired) is sent once.
+create table if not exists renewal_reminders (
+  renewal_id  int not null references renewals(id) on delete cascade,
+  expires_on  date not null,
+  stage       int not null,                                   -- days before expiry; 0 = expired
+  sent_at     timestamptz not null default now(),
+  primary key (renewal_id, expires_on, stage)
+);
+
+alter table renewals           enable row level security;
+alter table renewal_reminders  enable row level security;

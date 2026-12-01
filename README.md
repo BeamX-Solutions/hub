@@ -64,6 +64,7 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets. Keep a copy somewhere safe and never change it: without it, every team member has to set up 2FA again.
    - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Hub <hub@beamxsolutions.com>`)
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
+   - `CRON_SECRET`: a long random value (`openssl rand -base64 32`). Vercel sends it with the daily renewal-reminder job (`vercel.json`, 08:00 Lagos time); without it the job refuses to run.
 
    Don't set `DB_MAX_CONNECTIONS`, which is only for the local database. Set the Vercel function region (Settings → Functions) to match the Supabase region.
 6. Add the domain `hub.beamxsolutions.com` in Vercel and create the CNAME record it asks for at your DNS provider.

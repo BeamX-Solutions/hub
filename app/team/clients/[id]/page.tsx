@@ -10,7 +10,9 @@ import { timeAgo } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
+import { kindLabel, listRenewals } from '@/lib/renewals';
 import { countCredentials } from '@/lib/vault';
+import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
 import { createProjectAction, logWork, updateClientAction, updateProjectAction } from '../actions';
 import { ClientFields } from '../ClientFields';
@@ -51,9 +53,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const id = Number((await params).id);
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
-  const [projects, users, requests, activity, logins] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }),
   ]);
 
   return (
@@ -153,6 +155,23 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 </ActionForm>
               </details>
             </div>
+          </div>
+
+          <div className="card">
+            <div className="card__head"><h2>Renewals</h2><Link href={`/team/renewals/new?client=${client.id}`} className="small">Add</Link></div>
+            {renewals.length === 0 ? <div className="empty">Nothing tracked. Add their domain, SSL and hosting.</div> : (
+              <ul className="list">
+                {renewals.map((r) => (
+                  <li key={r.id} className="row row--between">
+                    <div className="grow">
+                      <Link href={`/team/renewals/${r.id}`} className="item-title">{r.name}</Link>
+                      <div className="meta"><span>{kindLabel[r.kind]}</span>{r.provider && <span>{r.provider}</span>}</div>
+                    </div>
+                    <ExpiryBadge r={r} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="card">
