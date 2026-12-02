@@ -43,7 +43,7 @@ check('wiki home loads', r.status === 200 && r.html.includes('Search the wiki'))
 
 // template
 r = await staff.get('/team/wiki/new?template=sop');
-check('SOP template pre-fills the page', r.html.includes('## Steps') && r.html.includes('- [ ] First step') && r.html.includes('value="Procedures"'));
+check('SOP template pre-fills the page', r.html.includes('## Steps') && r.html.includes('1. First step') && r.html.includes('value="Procedures"'));
 
 const A = `Deploy guide ${tag}`, B = `Server list ${tag}`;
 const body = [
@@ -61,7 +61,7 @@ r = await staff.get(pa);
 const md = r.html.slice(r.html.indexOf('class="md"'), r.html.indexOf('</article>'));
 check('headings, bold and italic render', md.includes('<h2>Overview</h2>') && md.includes('<strong>every Friday</strong>') && md.includes('<em>care</em>'), md.slice(0, 300));
 check('line breaks inside a paragraph are kept', /<em>care<\/em>\.<br\/>Second line/.test(md));
-check('checklist renders as checkboxes', (md.match(/type="checkbox"/g) ?? []).length === 2 && md.includes('checked=""'));
+check('step lists render numbered, without tick boxes', !md.includes('type="checkbox"') && md.includes('<ol><li>Pull the latest code</li>') && md.includes('md-done'));
 check('numbered list renders', md.includes('<ol>'));
 check('external links open in a new tab', md.includes('href="https://nextjs.org/docs" target="_blank"') && md.includes('href="https://vercel.com/docs"'));
 check('a missing page link offers to create it', md.includes(`/team/wiki/new?title=Nowhere%20${tag}`) && md.includes('the missing page'));

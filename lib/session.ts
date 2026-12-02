@@ -80,3 +80,26 @@ export function safeNext(next: unknown, kind: Kind): string {
   if (typeof next !== 'string' || !/^\/[\w\-/]*(\?[\w=&%-]*)?$/.test(next)) return home;
   return next === home || next.startsWith(`${home}/`) || next.startsWith(`${home}?`) ? next : home;
 }
+
+// ---- Staff previewing the portal as a client sees it ("View as client") ----
+// Token: staffUserId.clientId.expires.signature, in its own signing context. Only valid alongside a staff session for
+// the same user, and read-only: the portal's server actions require a real client session (requireClient).
+
+export const VIEW_AS_COOKIE = 'hub_view_as';
+export const VIEW_AS_HOURS = 2;
+export type ViewAsToken = { uid: number; clientId: number };
+
+export async function createViewAs(t: ViewAsToken): Promise<string> {
+  if (!sessionConfigured()) throw new Error('SESSION_SECRET is not set (needs at least 32 characters).');
+  const payload = `${t.uid}.${t.clientId}.${Date.now() + VIEW_AS_HOURS * 3600_000}`;
+  return `${payload}.${await sign(payload, 'hub-view-as')}`;
+}
+
+export async function readViewAs(token: string | undefined): Promise<ViewAsToken | null> {
+  if (!token || !sessionConfigured()) return null;
+  const parts = token.split('.');
+  if (parts.length !== 4 || !parts.slice(0, 3).every((p) => /^\d+$/.test(p))) return null;
+  if (!(Number(parts[2]) > Date.now())) return null;
+  if (!safeEqual(parts[3], await sign(parts.slice(0, 3).join('.'), 'hub-view-as'))) return null;
+  return { uid: Number(parts[0]), clientId: Number(parts[1]) };
+}

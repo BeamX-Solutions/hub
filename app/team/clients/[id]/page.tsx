@@ -21,7 +21,7 @@ import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
-import { createProjectAction, logWork, updateClientAction, updateProjectAction } from '../actions';
+import { createProjectAction, logWork, updateClientAction, updateProjectAction, viewAsClient } from '../actions';
 import { ClientFields } from '../ClientFields';
 
 function ProjectFields({ p }: { p?: Project }) {
@@ -77,6 +77,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <Link href={`/team/requests/new?client=${client.id}`} className="btn btn--ghost">Log a request</Link>
         <Link href={`/team/tasks/new?client=${client.id}`} className="btn btn--ghost">New task</Link>
         <Link href={`/team/vault?client=${client.id}`} className="btn btn--ghost">Logins ({logins})</Link>
+        <form action={viewAsClient}>
+          <input type="hidden" name="clientId" value={client.id} />
+          <button className="btn btn--ghost" title="See Hub the way this client's team sees it. Nothing can be changed from there.">View as client</button>
+        </form>
       </PageHead>
 
       <div className="grid2">

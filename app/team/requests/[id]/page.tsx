@@ -4,7 +4,8 @@ import { ActionForm, QuickForm, SubmitButton } from '@/components/forms';
 import { Thread } from '@/components/Thread';
 import { Avatar, DueDate, PageHead, PriorityBadge, RequestStatusBadge } from '@/components/ui';
 import { listProjects } from '@/lib/clients';
-import { fmtDayYear } from '@/lib/format';
+import { fmtDayYear, fmtHours } from '@/lib/format';
+import { replyWithinHours } from '@/lib/settings';
 import { PRIORITIES, REQUEST_STATUSES, priorityLabel, requestStatusLabelTeam } from '@/lib/labels';
 import { listAttachments } from '@/lib/attachments';
 import { getRequest, listComments } from '@/lib/requests';
@@ -12,14 +13,16 @@ import { FileField } from '@/components/FileField';
 import { tasksForRequest } from '@/lib/tasks';
 import { listStaff } from '@/lib/users';
 import { setStatus, taskFromRequest, teamComment, updateDetails } from '../actions';
+import { viewAsClient } from '../../clients/actions';
 
 export default async function TeamRequestPage({ params }: { params: Promise<{ id: string }> }) {
   const id = Number((await params).id);
   const request = Number.isInteger(id) ? await getRequest(id) : null;
   if (!request) notFound();
-  const [comments, tasks, projects, staff, attachments] = await Promise.all([
-    listComments(id, true), tasksForRequest(id), listProjects(request.client_id, false), listStaff(), listAttachments(id, true),
+  const [comments, tasks, projects, staff, attachments, limit] = await Promise.all([
+    listComments(id, true), tasksForRequest(id), listProjects(request.client_id, false), listStaff(), listAttachments(id, true), replyWithinHours(),
   ]);
+  const waitedHours = request.waiting_since ? (Date.now() - new Date(request.waiting_since).getTime()) / 3_600_000 : 0;
   const activeStaff = staff.filter((s) => s.active);
 
   return (
@@ -31,8 +34,21 @@ export default async function TeamRequestPage({ params }: { params: Promise<{ id
       >
         <PriorityBadge priority={request.priority} showNormal />
         <RequestStatusBadge status={request.status} team />
+        <form action={viewAsClient}>
+          <input type="hidden" name="clientId" value={request.client_id} />
+          <input type="hidden" name="requestId" value={request.id} />
+          <button className="btn btn--ghost btn--sm" title="See this request the way the client sees it">Client&apos;s view</button>
+        </form>
       </PageHead>
 
+      {request.waiting_since && (
+        <p className={`notice ${waitedHours >= limit ? 'notice--error' : 'notice--warn'}`} role="status" style={{ marginBottom: 16 }}>
+          <span>
+            {request.team_replied ? "The client's latest message" : 'This request'} has waited {fmtHours(waitedHours)} for a reply from BeamX.
+            {' '}An internal note or a status change doesn&apos;t count: write to the client below.
+          </span>
+        </p>
+      )}
       <div className="grid2">
         <div className="card">
           <div className="card__body">

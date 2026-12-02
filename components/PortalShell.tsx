@@ -2,12 +2,28 @@ import { Brand } from './Brand';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { logout } from '@/app/(auth)/actions';
+import { exitClientView } from '@/app/team/clients/actions';
 import type { Session } from '@/lib/auth';
 
-/** Top-bar layout for the client side of Hub. */
+/**
+ * Top-bar layout for the client side of Hub. For staff using "View as client" it adds a banner, hides the client's
+ * account links and switches every form off (a disabled fieldset), since nothing can be sent from a preview.
+ */
 export function PortalShell({ me, children }: { me: Session; children: React.ReactNode }) {
   return (
     <>
+      {me.preview && (
+        <div className="preview-bar" role="status">
+          <span>
+            <strong>Viewing as {me.clientName}.</strong> This is what their team sees in Hub. Buttons and forms are switched off.
+            {me.preview.clientStatus === 'archived' && ' This client is archived, so its people cannot sign in.'}
+          </span>
+          <form action={exitClientView}>
+            <input type="hidden" name="back" value={`/team/clients/${me.clientId}`} />
+            <button className="btn btn--sm">Back to the team side</button>
+          </form>
+        </div>
+      )}
       <header className="topbar">
         <div className="topbar__inner">
           <Brand href="/portal" sub={me.clientName ?? undefined} />
@@ -20,13 +36,13 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
             {me.role === 'client_admin' && <NavLink href="/portal/team" className="topnav-link">Your team</NavLink>}
           </nav>
           <div className="topbar__right">
-            <NavLink href="/account" className="topbar__link">{me.name}</NavLink>
-            <form action={logout}><button className="topbar__link topbar__btn">Sign out</button></form>
+            {!me.preview && <NavLink href="/account" className="topbar__link">{me.name}</NavLink>}
+            {!me.preview && <form action={logout}><button className="topbar__link topbar__btn">Sign out</button></form>}
             <ThemeSwitch />
           </div>
         </div>
       </header>
-      <main className="portal-main">{children}</main>
+      <main className="portal-main">{me.preview ? <fieldset disabled className="preview-lock">{children}</fieldset> : children}</main>
     </>
   );
 }

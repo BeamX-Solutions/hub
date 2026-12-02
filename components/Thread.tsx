@@ -14,8 +14,8 @@ export function Thread({ request, comments, viewer, attachments = [] }: {
     if (!name) return 'Former user';
     return kind === 'staff' && viewer === 'client' ? `${name} · BeamX` : name;
   };
-  const Msg = ({ name, kind, at, body, internal = false, files = [] }: {
-    name: string | null; kind: 'staff' | 'client' | null; at: Date; body: React.ReactNode; internal?: boolean; files?: Attachment[];
+  const Msg = ({ name, kind, at, body, internal = false, viaEmail = false, files = [] }: {
+    name: string | null; kind: 'staff' | 'client' | null; at: Date; body: React.ReactNode; internal?: boolean; viaEmail?: boolean; files?: Attachment[];
   }) => (
     <article className={`msg ${kind === 'staff' ? 'msg--team' : 'msg--client'} ${internal ? 'msg--internal' : ''}`}>
       <Avatar name={name} size="lg" />
@@ -23,6 +23,7 @@ export function Thread({ request, comments, viewer, attachments = [] }: {
         <div className="msg__head">
           <span className="msg__author">{who(name, kind)}</span>
           {internal && <span className="msg__tag">Team only</span>}
+          {viaEmail && <span className="msg__via">By email</span>}
           <span className="msg__time">{fmtDateTime(at)}</span>
         </div>
         <div className="msg__body">{body}</div>
@@ -35,7 +36,7 @@ export function Thread({ request, comments, viewer, attachments = [] }: {
       <Msg name={request.creator_name} kind={request.creator_kind} at={request.created_at}
         body={request.body || <span className="faint">No details given.</span>} files={attachments.filter((a) => a.comment_id == null)} />
       {comments.map((c) => (
-        <Msg key={c.id} name={c.author_name} kind={c.author_kind} at={c.created_at} body={c.body} internal={c.internal} files={attachments.filter((a) => a.comment_id === c.id)} />
+        <Msg key={c.id} name={c.author_name} kind={c.author_kind} at={c.created_at} body={c.body} internal={c.internal} viaEmail={c.via_email} files={attachments.filter((a) => a.comment_id === c.id)} />
       ))}
     </div>
   );

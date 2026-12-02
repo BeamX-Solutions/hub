@@ -3,9 +3,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
-import { requireStaff } from '@/lib/auth';
+import { endPreview, requireStaff, startPreview } from '@/lib/auth';
 import { createClient, createProject, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
-import { fail, success, type FormState } from '@/lib/forms';
+import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { getRequest } from '@/lib/requests';
 import { firstError, v } from '@/lib/validation';
 
 const clientSchema = z.object({
@@ -81,4 +82,25 @@ export async function logWork(_prev: FormState, form: FormData): Promise<FormSta
   await logActivity({ clientId: client.id, actorId: me.id, kind: 'work_logged', summary: summary.data, detail: note, clientVisible: visible });
   revalidatePath(`/team/clients/${client.id}`);
   return success(visible ? 'Logged. The client can see it in their work log.' : 'Logged for the team only.');
+}
+
+// ---- "View as client": a read-only look at the portal as this client's team sees it ----
+
+/** Opens the portal as the client sees it, on its overview or on one of its requests. */
+export async function viewAsClient(form: FormData) {
+  const me = await requireStaff();
+  const client = await getClient(Number(form.get('clientId')));
+  if (!client) redirect('/team/clients');
+  const requestId = intOrNull(form, 'requestId');
+  const req = requestId ? await getRequest(requestId) : null;
+  await startPreview(me.id, client.id);
+  redirect(req && req.client_id === client.id ? `/portal/requests/${req.id}` : '/portal');
+}
+
+/** Leaves the preview and goes back to the client (or the request) on the team side. */
+export async function exitClientView(form: FormData) {
+  await requireStaff();
+  await endPreview();
+  const back = String(form.get('back') ?? '');
+  redirect(/^\/team\/(clients|requests)\/\d+$/.test(back) ? back : '/team/clients');
 }

@@ -1,4 +1,4 @@
-import { dayISO, fmtDayYear, todayISO } from '@/lib/format';
+import { dayISO, fmtDayYear, fmtHours, todayISO } from '@/lib/format';
 import {
   priorityLabel, requestStatusLabel, requestStatusLabelTeam, taskStatusLabel,
   type Priority, type RequestStatus, type TaskStatus,
@@ -20,6 +20,22 @@ export function TaskStatusBadge({ status }: { status: TaskStatus }) {
 export function PriorityBadge({ priority, showNormal = false }: { priority: Priority; showNormal?: boolean }) {
   if (priority === 'normal' && !showNormal) return null;
   return <span className={`badge badge--${priorityTone[priority]}`}>{priorityLabel[priority]}</span>;
+}
+
+/**
+ * How long a client has waited for a reply: "No reply 5 h" before the team's first reply, "Waiting 2 d" after.
+ * Red once it is past the "reply within" setting. Renders nothing if nobody is waiting.
+ */
+export function WaitingBadge({ r, limitHours }: { r: { waiting_since: Date | null; team_replied: boolean }; limitHours: number }) {
+  if (!r.waiting_since) return null;
+  const hours = (Date.now() - new Date(r.waiting_since).getTime()) / 3_600_000;
+  const late = hours >= limitHours;
+  return (
+    <span className={`badge badge--${late ? 'red' : 'grey'} nowrap`}
+      title={`${r.team_replied ? "The client's latest message has no reply" : 'Nobody at BeamX has replied yet'}. Hub flags it after ${limitHours} hours.`}>
+      {r.team_replied ? 'Waiting' : 'No reply'} {fmtHours(hours)}
+    </span>
+  );
 }
 
 /** "Due today", "Overdue 3 days" (red) or the date. */

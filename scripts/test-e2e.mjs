@@ -42,10 +42,31 @@ async function newAdmin(label) {
 }
 
 // ---- fake client website for the uptime tests: /set?mode=up|down|nokw switches what /site returns
+// It also plays Resend's API for the email-reply tests: POST /resend/put stores a received email (JSON
+// { id, email, files: { [attachmentId]: base64 } }), which the app then fetches like the real thing.
 let mode = 'up';
-const site = http.createServer((req, res) => {
+const received = new Map();
+const site = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/set') { mode = u.searchParams.get('mode') ?? 'up'; res.end(mode); return; }
+  if (u.pathname.startsWith('/resend/')) {
+    const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    if (u.pathname === '/resend/put' && req.method === 'POST') {
+      let body = ''; for await (const c of req) body += c;
+      const { id, email, files = {} } = JSON.parse(body);
+      received.set(id, { email, files });
+      return json(200, { ok: true });
+    }
+    if (req.headers.authorization !== 'Bearer e2e-receiving-key' && !u.pathname.startsWith('/resend/download/')) return json(401, { message: 'bad key' });
+    let m = u.pathname.match(/^\/resend\/emails\/receiving\/([^/]+)$/);
+    if (m) return received.has(m[1]) ? json(200, { object: 'email', id: m[1], ...received.get(m[1]).email }) : json(404, { message: 'not found' });
+    m = u.pathname.match(/^\/resend\/emails\/receiving\/([^/]+)\/attachments\/([^/]+)$/);
+    if (m) return json(200, { object: 'attachment', id: m[2], download_url: `http://127.0.0.1:${SITE_PORT}/resend/download/${m[1]}/${m[2]}` });
+    m = u.pathname.match(/^\/resend\/download\/([^/]+)\/([^/]+)$/);
+    const b64 = m && received.get(m[1])?.files[m[2]];
+    if (b64) { res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(Buffer.from(b64, 'base64')); return; }
+    return json(404, { message: 'not found' });
+  }
   if (mode === 'down') { res.writeHead(503); res.end('Service unavailable'); return; }
   res.writeHead(200, { 'content-type': 'text/html' });
   res.end(mode === 'nokw' ? '<h1>Database error</h1>' : '<h1>Welcome to Acme Ltd</h1>');
@@ -53,6 +74,8 @@ const site = http.createServer((req, res) => {
 
 // ---- the app. Empty values (not missing ones) stop Next.js filling them in from .env.local.
 const cronSecret = randomBytes(24).toString('base64url');
+const webhookSecret = `whsec_${randomBytes(24).toString('base64')}`;
+const inboundDomain = 'reply.hub.example.test';
 const env = {
   ...process.env,
   NODE_ENV: 'production',
@@ -60,6 +83,9 @@ const env = {
   DB_MAX_CONNECTIONS: '1',
   SITE_URL: base,
   SESSION_SECRET: randomBytes(48).toString('base64'),
+  // Email replies on, with Resend's API played by the fake website (sending stays off: no RESEND_API_KEY).
+  INBOUND_EMAIL_DOMAIN: inboundDomain, RESEND_WEBHOOK_SECRET: webhookSecret,
+  RESEND_RECEIVING_KEY: 'e2e-receiving-key', RESEND_API_BASE: `http://127.0.0.1:${SITE_PORT}/resend`,
   ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   CRON_SECRET: cronSecret,
   RESEND_API_KEY: '', EMAIL_FROM: '', TEAM_ALERT_EMAILS: '',
@@ -95,7 +121,8 @@ for (const f of files) {
   const started = Date.now();
   const out = await new Promise((resolve) => {
     const p = spawn(process.execPath, [path.join(dir, f), base, admin.token, cronSecret, admin.email],
-      { cwd: root, env: { ...process.env, E2E_FAKE_SITE: `http://127.0.0.1:${SITE_PORT}`, E2E_DATABASE_URL: env.DATABASE_URL }, stdio: ['ignore', 'pipe', 'pipe'] });
+      { cwd: root, env: { ...process.env, E2E_FAKE_SITE: `http://127.0.0.1:${SITE_PORT}`, E2E_DATABASE_URL: env.DATABASE_URL,
+        E2E_SESSION_SECRET: env.SESSION_SECRET, E2E_WEBHOOK_SECRET: webhookSecret, E2E_INBOUND_DOMAIN: inboundDomain }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     p.stdout.on('data', (d) => { text += d; });
     p.stderr.on('data', (d) => { text += d; });

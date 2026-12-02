@@ -46,3 +46,11 @@ export function timeAgo(d: Date | string) {
   if (days < 7) return `${days} d ago`;
   return fmtDate(d);
 }
+
+/** A length of time in hours, short: "40 min", "5 h", "2 d 3 h", "9 d". */
+export function fmtHours(hours: number) {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))} min`;
+  if (hours < 24) return `${Math.round(hours)} h`;
+  const d = Math.floor(hours / 24), h = Math.round(hours - d * 24);
+  return d < 3 && h > 0 ? `${d} d ${h} h` : `${Math.round(hours / 24)} d`;
+}

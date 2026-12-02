@@ -121,10 +121,10 @@ export async function getRevision(pageId: number, revId: number): Promise<Revisi
 export const TEMPLATES: Record<string, { label: string; title: string; section: string; body: string }> = {
   sop: {
     label: 'Step-by-step procedure (SOP)', title: '', section: 'Procedures',
-    body: `## What this is for\nOne or two sentences on when to use this.\n\n## Before you start\n- Access you need (find logins in the Vault, never here)\n- Anything to check first\n\n## Steps\n- [ ] First step\n- [ ] Second step\n- [ ] Third step\n\n## When it goes wrong\n- Problem: what to do\n\n## Related\n- [[Another page]]\n`,
+    body: `## What this is for\nOne or two sentences on when to use this.\n\n## Before you start\n- Access you need (find logins in the Vault, never here)\n- Anything to check first\n\n## Steps\n1. First step\n2. Second step\n3. Third step\n\n## When it goes wrong\n- Problem: what to do\n\n## Related\n- [[Another page]]\n`,
   },
   client: {
     label: 'Client setup notes', title: '', section: 'Clients',
-    body: `## Overview\nWhat we built and host for them.\n\n## Hosting and domains\n- Hosting: \n- Domain registrar: \n- DNS: \n\n## How to deploy\n- [ ] Step\n\n## Contacts\n- Main contact: \n\n## Gotchas\n- \n\nLogins are in the Vault.\n`,
+    body: `## Overview\nWhat we built and host for them.\n\n## Hosting and domains\n- Hosting: \n- Domain registrar: \n- DNS: \n\n## How to deploy\n1. Step\n\n## Contacts\n- Main contact: \n\n## Gotchas\n- \n\nLogins are in the Vault.\n`,
   },
 };

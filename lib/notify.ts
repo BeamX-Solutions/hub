@@ -15,6 +15,11 @@ export async function clientEmails(clientId: number, exceptUserId?: number): Pro
   return rows.filter((r) => r.id !== exceptUserId).map((r) => r.email as string);
 }
 
+/** Active users at a client who have set a password, with their ids (for personal reply addresses). */
+export async function clientRecipients(clientId: number): Promise<{ id: number; email: string }[]> {
+  return db()<{ id: number; email: string }[]>`select id, email from users where client_id = ${clientId} and active and password_hash is not null order by id`;
+}
+
 export async function userEmail(id: number | null): Promise<string | null> {
   if (!id) return null;
   const [row] = await db()`select email from users where id = ${id} and active and password_hash is not null`;

@@ -29,7 +29,14 @@ export type Attachment = {
 
 /** Reads the "files" field of a form. Returns the files to save, or a message about what's wrong. */
 export function readFiles(form: FormData): { files: File[] } | { error: string } {
-  const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
+  return checkFiles(form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0));
+}
+
+/** Whether a file of this name may be attached (by extension). */
+export const allowedFile = (name: string) => !!TYPES[name.split('.').pop()?.toLowerCase() ?? ''];
+
+/** The same limits for files from anywhere (a form, or an emailed reply). */
+export function checkFiles(files: File[]): { files: File[] } | { error: string } {
   if (files.length > MAX_FILES) return { error: `Attach up to ${MAX_FILES} files at a time.` };
   let total = 0;
   for (const f of files) {

@@ -4,8 +4,8 @@ import { redirect } from 'next/navigation';
 import { db } from './db';
 import type { UserRole } from './labels';
 import {
-  PENDING_COOKIE, PENDING_MINUTES, SESSION_COOKIE, SESSION_HOURS, createPending, createSession, readPending, readSession,
-  safeNext, type Kind,
+  PENDING_COOKIE, PENDING_MINUTES, SESSION_COOKIE, SESSION_HOURS, VIEW_AS_COOKIE, VIEW_AS_HOURS, createPending, createSession,
+  createViewAs, readPending, readSession, readViewAs, safeNext, type Kind,
 } from './session';
 import { getUser, type User } from './users';
 
@@ -18,6 +18,8 @@ export type Session = {
   clientId: number | null;
   clientName: string | null;
   isAdmin: boolean;
+  /** Set when a staff member is looking at the portal with "View as client". Read-only: see clientPage. */
+  preview?: { clientStatus: string };
 };
 
 /**
@@ -58,8 +60,49 @@ export async function adminPage(): Promise<Session> {
 export async function clientPage(): Promise<Session & { clientId: number }> {
   const s = await getSession();
   if (!s) redirect('/login');
+  if (s.kind === 'staff') {
+    const p = await previewSession(s);
+    if (p) return p;
+    redirect('/team');
+  }
   if (s.kind !== 'client' || s.clientId == null) redirect('/team');
   return s as Session & { clientId: number };
+}
+
+/**
+ * "View as client": a staff member sees the portal for one client, as a client admin there would. Pages get a
+ * client-shaped session marked `preview`; server actions do not (requireClient still demands a real client), so
+ * nothing can be changed or sent from a preview. The portal shell also switches its forms off.
+ */
+async function previewSession(s: Session): Promise<(Session & { clientId: number }) | null> {
+  const t = await readViewAs((await cookies()).get(VIEW_AS_COOKIE)?.value);
+  if (!t || t.uid !== s.id) return null;
+  const [c] = await db()`select id, name, status from clients where id = ${t.clientId}`;
+  if (!c) return null;
+  return { ...s, kind: 'client', role: 'client_admin', clientId: c.id, clientName: c.name, isAdmin: false, preview: { clientStatus: c.status } };
+}
+
+/** For portal routes (not pages): the client whose data may be shown, for a client or a staff preview. */
+export async function portalClientId(): Promise<number | null> {
+  const s = await getSession();
+  if (!s) return null;
+  if (s.kind === 'client') return s.clientId;
+  return (await previewSession(s))?.clientId ?? null;
+}
+
+/** Starts "View as client" on this browser. Server actions only, after requireStaff. */
+export async function startPreview(staffId: number, clientId: number) {
+  (await cookies()).set(VIEW_AS_COOKIE, await createViewAs({ uid: staffId, clientId }), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: VIEW_AS_HOURS * 3600,
+  });
+}
+
+export async function endPreview() {
+  (await cookies()).delete({ name: VIEW_AS_COOKIE, path: '/' });
 }
 
 // For server actions: throw instead of redirecting.
@@ -130,4 +173,5 @@ export async function endSession() {
   const jar = await cookies();
   jar.delete({ name: SESSION_COOKIE, path: '/' });
   jar.delete({ name: PENDING_COOKIE, path: '/' });
+  jar.delete({ name: VIEW_AS_COOKIE, path: '/' });
 }

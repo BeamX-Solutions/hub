@@ -11,6 +11,7 @@ import { getRequestForClient, listComments } from '@/lib/requests';
 import { FileField } from '@/components/FileField';
 import { tasksForRequest } from '@/lib/tasks';
 import { clientComment } from '../../actions';
+import { emailRepliesOn } from '@/lib/replies';
 
 /** "Request sent", "In progress", "You replied"… from a history entry's summary. */
 function progressLabel(a: Activity): string {
@@ -56,7 +57,10 @@ export default async function PortalRequestPage({ params, searchParams }: {
                 <input type="hidden" name="requestId" value={request.id} />
                 <textarea id="body" name="body" rows={4} required aria-label="Reply" placeholder={closed ? 'Reply to BeamX (this reopens the request).' : 'Reply to BeamX.'} />
                 <FileField compact />
-                <div className="row" style={{ justifyContent: 'flex-end' }}><SubmitButton pending="Sending…">Reply</SubmitButton></div>
+                <div className="row row--between">
+                  <span className="small faint">{emailRepliesOn() ? 'You can also reply to our emails about this request.' : ''}</span>
+                  <SubmitButton pending="Sending…">Reply</SubmitButton>
+                </div>
               </ActionForm>
             </div>
           </div>

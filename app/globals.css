@@ -794,9 +794,7 @@ section:first-child > .time-day { border-top: 0; }
 .md-pre code { background: none; padding: 0; font-size: 13px; line-height: 1.5; white-space: pre; }
 .md blockquote { border-left: 3px solid var(--accent); padding: 6px 14px; background: var(--accent-soft); border-radius: 0 8px 8px 0; }
 .md hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
-.md-tasks { list-style: none; padding-left: 0.2em !important; }
-.md-task { display: flex; gap: 8px; align-items: flex-start; }
-.md-task input { margin-top: 0.35em; flex: none; }
+.md-done { color: var(--ok); font-weight: 700; }
 .wiki-link { text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
 .wiki-link--missing { color: var(--danger); }
 .wiki-page .card__body { padding: 24px 28px; }
@@ -825,3 +823,17 @@ textarea.mono { font-size: 13.5px; line-height: 1.55; }
   .sidebar__foot { order: 4; width: 100%; }
   .sidebar__nav:not(.is-open) ~ .sidebar__foot { display: none; }
 }
+
+/* ---- "View as client": banner above the portal, and forms switched off underneath ---- */
+.preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: var(--warn-soft); color: var(--warn); font-size: 14px; border-bottom: 1px solid var(--border); }
+.preview-bar strong { font-weight: 700; }
+.preview-lock { border: 0; padding: 0; margin: 0; min-width: 0; }
+.preview-lock :disabled { cursor: not-allowed; }
+
+/* ---- Search: box at the top of the sidebar, and jump links on the results page ---- */
+.nav-search { position: relative; margin: 2px 0 10px; }
+.nav-search .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--faint); pointer-events: none; }
+.nav-search input[type='search'] { width: 100%; padding-left: 36px; font-size: 14px; }
+.search-jump { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; font-size: 13.5px; }
+.search-jump a { display: inline-flex; align-items: center; gap: 4px; }
+.msg__via { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }

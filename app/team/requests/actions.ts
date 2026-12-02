@@ -9,7 +9,8 @@ import { getClient, getProject } from '@/lib/clients';
 import { excerpt, sendMail } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { requestStatusLabel } from '@/lib/labels';
-import { clientEmails, userEmail } from '@/lib/notify';
+import { userEmail } from '@/lib/notify';
+import { mailClientAboutRequest } from '@/lib/replies';
 import { addComment, createRequest, getRequest, setRequestStatus, updateRequestDetails } from '@/lib/requests';
 import { createTask } from '@/lib/tasks';
 import { firstError, v } from '@/lib/validation';
@@ -31,8 +32,7 @@ export async function createRequestAsStaff(_prev: FormState, form: FormData): Pr
   if (att.files.length) await saveAttachments(att.files, { requestId: id, commentId: null, userId: me.id, internal: false });
   await logActivity({ clientId: client.id, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
   if (form.get('notify') === 'on') {
-    await sendMail({
-      to: await clientEmails(client.id),
+    await mailClientAboutRequest(client.id, id, {
       subject: `[BeamX Hub] We've logged your request: ${parsed.data.title}`,
       heading: parsed.data.title,
       lines: [`${me.name} at BeamX logged this request for ${client.name}. You can follow progress and reply in Hub.`, excerpt(parsed.data.body)].filter(Boolean),
@@ -60,8 +60,7 @@ export async function teamComment(_prev: FormState, form: FormData): Promise<For
   if (next.success && next.data !== req.status) await changeStatus(req.id, req.client_id, req.title, next.data, me.id, !internal);
 
   if (!internal) {
-    await sendMail({
-      to: await clientEmails(req.client_id),
+    await mailClientAboutRequest(req.client_id, req.id, {
       subject: `[BeamX Hub] New reply on: ${req.title}`,
       heading: `${me.name} replied`,
       lines: [excerpt(body.data)],
@@ -81,8 +80,7 @@ async function changeStatus(id: number, clientId: number, title: string, status:
   });
   // A reply already emails the client, so only email for a bare status change.
   if (!quiet) {
-    await sendMail({
-      to: await clientEmails(clientId),
+    await mailClientAboutRequest(clientId, id, {
       subject: `[BeamX Hub] ${title}: ${requestStatusLabel[status]}`,
       heading: title,
       lines: [`This request is now: ${requestStatusLabel[status]}.`],

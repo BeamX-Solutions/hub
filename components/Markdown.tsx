@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 // A small Markdown renderer for wiki pages. It builds React elements directly (never HTML strings), so page
 // text can't inject markup or scripts. Supported: ## headings, paragraphs, **bold**, *italic*, `code`,
-// ``` code blocks ```, - lists, 1. lists, - [ ] checklists, > quotes, ---, [text](https://…), bare links and
+// ``` code blocks ```, - lists, 1. lists, - [ ] steps (shown numbered), > quotes, ---, [text](https://…), bare links and
 // [[Page title]] or [[Page title|label]] links between wiki pages.
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/)/i;
@@ -84,16 +84,18 @@ export function Markdown({ text, titles = new Map() }: { text: string; titles?: 
         items.push(item);
         i++;
       }
-      const ordered = items[0].ordered;
+      // "- [ ] step" lists are shown as numbered steps (no tick boxes, which can't be ticked here anyway).
+      // A step written "- [x]" gets a tick mark in front.
+      const isTask = (t: string) => /^\[( |x|X)\]\s/.test(t);
+      const ordered = items[0].ordered || items.every((it) => it.depth > 0 || isTask(it.text));
       const lis = items.map((it, j) => {
         const task = it.text.match(/^\[( |x|X)\]\s+(.*)$/);
         const style = it.depth ? { marginLeft: `${it.depth * 1.4}em` } : undefined;
         return task
-          ? <li key={j} className="md-task" style={style}><input type="checkbox" checked={task[1] !== ' '} disabled aria-label={task[1] !== ' ' ? 'Done' : 'Not done'} /> <span>{inline(task[2], titles, `${key}-${j}`)}</span></li>
+          ? <li key={j} style={style}>{task[1] !== ' ' && <span className="md-done" aria-label="Done">✓ </span>}{inline(task[2], titles, `${key}-${j}`)}</li>
           : <li key={j} style={style}>{inline(it.text, titles, `${key}-${j}`)}</li>;
       });
-      const tasks = items.some((it) => /^\[( |x|X)\]\s/.test(it.text));
-      blocks.push(ordered ? <ol key={key}>{lis}</ol> : <ul key={key} className={tasks ? 'md-tasks' : undefined}>{lis}</ul>);
+      blocks.push(ordered ? <ol key={key}>{lis}</ol> : <ul key={key}>{lis}</ul>);
       continue;
     }
     if (!row.trim()) { i++; continue; }

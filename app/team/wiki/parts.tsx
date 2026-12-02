@@ -35,7 +35,7 @@ export function WikiForm({ page, clients, sections, initial }: {
         <label htmlFor="body">Page</label>
         <textarea id="body" name="body" rows={22} className="mono" defaultValue={p?.body ?? initial?.body ?? ''} />
         <span className="hint">
-          <code>## Heading</code> · <code>**bold**</code> · <code>- list</code> · <code>- [ ] checklist step</code> · <code>[link](https://…)</code> · <code>[[Another page]]</code> · <code>```</code> for code.
+          <code>## Heading</code> · <code>**bold**</code> · <code>- list</code> · <code>1. numbered step</code> · <code>[link](https://…)</code> · <code>[[Another page]]</code> · <code>```</code> for code.
           Never put passwords here: keep logins in the Vault.
         </span>
       </div>

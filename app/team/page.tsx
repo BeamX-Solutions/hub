@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { ExpiryBadge } from '@/components/ExpiryBadge';
 import { Timeline } from '@/components/Timeline';
-import { DueDate, Empty, PageHead, PriorityBadge } from '@/components/ui';
+import { DueDate, Empty, PageHead, PriorityBadge, WaitingBadge } from '@/components/ui';
 import { recentActivity } from '@/lib/activity';
 import { staffPage } from '@/lib/auth';
 import { dayISO, timeAgo, todayISO } from '@/lib/format';
 import { taskStatusLabel } from '@/lib/labels';
 import { kindLabel, listRenewals } from '@/lib/renewals';
-import { listRequestsForTeam, requestCounts } from '@/lib/requests';
+import { listRequestsForTeam, listWaitingRequests, requestCounts } from '@/lib/requests';
+import { replyWithinHours } from '@/lib/settings';
 import { listTasks } from '@/lib/tasks';
 import { db } from '@/lib/db';
 
@@ -15,7 +16,7 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function TeamDashboard() {
   const me = await staffPage();
-  const [mine, all, newRequests, counts, activity, renewals, down] = await Promise.all([
+  const [mine, all, newRequests, counts, activity, renewals, down, waiting, limit] = await Promise.all([
     listTasks({ assigneeId: me.id, doneDays: 0 }),
     listTasks({ doneDays: 0 }),
     listRequestsForTeam({ statuses: ['new'] }),
@@ -23,7 +24,9 @@ export default async function TeamDashboard() {
     recentActivity(25),
     listRenewals({ withinDays: 30 }),
     db()<{ id: number; name: string }[]>`select id, name from monitors where status = 'down' and paused_at is null order by lower(name)`,
+    listWaitingRequests(), replyWithinHours(),
   ]);
+  const lateReplies = waiting.filter((r) => Date.now() - new Date(r.waiting_since!).getTime() >= limit * 3_600_000);
   const today = todayISO();
   const myOpen = mine.filter((t) => t.status !== 'done' && t.status !== 'backlog');
   const overdue = all.filter((t) => t.status !== 'done' && t.due_on && dayISO(t.due_on) < today);
@@ -45,9 +48,33 @@ export default async function TeamDashboard() {
         </div>
       )}
 
+      {lateReplies.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card__head">
+            <h2>Waiting more than {limit} hour{limit === 1 ? '' : 's'} for a reply</h2>
+            <Link href="/team/requests?view=waiting" className="small">Everyone waiting</Link>
+          </div>
+          <ul className="list">
+            {lateReplies.slice(0, 6).map((r) => (
+              <li key={r.id} className="row row--between">
+                <div className="grow">
+                  <Link href={`/team/requests/${r.id}`} className="item-title">{r.title}</Link>
+                  <div className="meta"><span>{r.client_name}</span></div>
+                </div>
+                <PriorityBadge priority={r.priority} />
+                <WaitingBadge r={r} limitHours={limit} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="stats">
         <Link href="/team/requests?view=new" className="card stat stat--blue">
           <div className="muted">New requests</div><div className="stat__value">{counts.new}</div>
+        </Link>
+        <Link href="/team/requests?view=waiting" className={`card stat ${lateReplies.length ? 'stat--red' : ''}`}>
+          <div className="muted">Waiting on us</div><div className="stat__value">{waiting.length}</div>
         </Link>
         <Link href="/team/tasks?who=mine" className="card stat">
           <div className="muted">My open tasks</div><div className="stat__value">{myOpen.length}</div>

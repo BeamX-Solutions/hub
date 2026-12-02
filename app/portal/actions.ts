@@ -11,7 +11,8 @@ import { getProject } from '@/lib/clients';
 import { excerpt, sendMail } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { staffEmails } from '@/lib/notify';
-import { addComment, createRequest, getRequestForClient, setRequestStatus } from '@/lib/requests';
+import { createRequest, getRequestForClient } from '@/lib/requests';
+import { recordClientReply } from '@/lib/replies';
 import { createUser, getUser, getUserByEmail, setActive, type User } from '@/lib/users';
 import { firstError, v } from '@/lib/validation';
 import { sendInvite } from '@/lib/invites';
@@ -46,26 +47,7 @@ export async function clientComment(_prev: FormState, form: FormData): Promise<F
   if (!body.success) return fail(firstError(body.error));
   const att = readFiles(form);
   if ('error' in att) return fail(att.error);
-  const commentId = await addComment({ requestId: req.id, authorId: me.id, body: body.data, internal: false });
-  const failedFiles = att.files.length ? await saveAttachments(att.files, { requestId: req.id, commentId, userId: me.id, internal: false }) : 0;
-
-  // If we were waiting on the client, their reply hands it back to the team.
-  // A reply on a closed request reopens it, so it is not missed.
-  const reopen = req.status === 'awaiting_client' || req.status === 'done' || req.status === 'declined';
-  if (reopen) {
-    await setRequestStatus(req.id, 'in_progress');
-    await logActivity({
-      clientId: me.clientId, actorId: me.id, kind: 'request_status', requestId: req.id, clientVisible: true,
-      summary: `${req.title}: ${req.status === 'awaiting_client' ? 'client replied' : 'reopened by client'}`,
-    });
-  }
-  await sendMail({
-    to: await staffEmails(),
-    subject: `[BeamX Hub] ${me.clientName} replied: ${req.title}`,
-    heading: `${me.name} replied`,
-    lines: [excerpt(body.data), reopen && req.status !== 'awaiting_client' ? 'This reopened a closed request.' : ''].filter(Boolean),
-    action: { label: 'Open in Hub', path: `/team/requests/${req.id}` },
-  });
+  const { failedFiles } = await recordClientReply(req, { id: me.id, name: me.name, clientId: me.clientId, clientName: me.clientName }, body.data, att.files);
   revalidatePath(`/portal/requests/${req.id}`);
   return success(failedFiles ? `Sent, but ${failedFiles} file${failedFiles > 1 ? 's' : ''} could not be uploaded. Please try attaching again.` : 'Sent. The BeamX team has been notified.');
 }

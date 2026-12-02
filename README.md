@@ -64,6 +64,7 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets. Keep a copy somewhere safe and never change it: without it, every team member has to set up 2FA again.
    - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Hub <hub@beamxsolutions.com>`)
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
+   - optional `INBOUND_EMAIL_DOMAIN` and `RESEND_WEBHOOK_SECRET`: let clients reply to request emails (see "Email replies" below)
    - `CRON_SECRET`: a long random value (`openssl rand -base64 32`). Vercel sends it with the daily renewal-reminder job (`vercel.json`, 08:00 Lagos time); without it the job refuses to run.
 
    Don't set `DB_MAX_CONNECTIONS`, which is only for the local database. Set the Vercel function region (Settings → Functions) to match the Supabase region.
@@ -115,6 +116,18 @@ Vercel's Hobby plan only runs its own scheduled jobs once a day, so a free [cron
 5. Turn on cron-job.org's own failure notifications, so you hear if the calls stop.
 
 If no check has run for 15 minutes, the Uptime page in Hub shows a warning.
+
+### Email replies (Resend receiving)
+
+Clients can answer request emails (a team reply, a status change, a request logged for them) by replying, instead of signing in. Each person's copy has its own reply address, `reply+<request>-<person>-<signature>@<domain>`. When the reply arrives, Hub checks the address is genuine and the sender is a Hub user at that client. It skips out-of-office replies, cuts off the quoted email and adds the rest to the request, marked "By email". Attached files come along if Hub accepts their type. Admin → Settings shows whether email replies are on and what arrived. Team members still reply in Hub.
+
+1. Use a **subdomain** just for replies, e.g. `reply.hub.beamxsolutions.com`, so BeamX's normal email is untouched. In Resend, add it under **Domains** and switch on **receiving** for it. Add the MX record Resend shows at your DNS provider and wait for it to verify.
+2. In Resend, go to **Webhooks → Add endpoint**. URL: `https://hub.beamxsolutions.com/api/inbound-email`. Event: `email.received`. Copy the signing secret (`whsec_…`).
+3. On Vercel, set `INBOUND_EMAIL_DOMAIN` to the subdomain and `RESEND_WEBHOOK_SECRET` to the signing secret, then redeploy.
+4. Hub reads each reply through Resend's API with `RESEND_API_KEY`. If that key is limited to sending, create a full-access key and set it as `RESEND_RECEIVING_KEY`.
+5. Test it: as staff, reply on the test client's request, then answer that email from the client's inbox. The reply should show up in Hub within a few seconds. If it doesn't, check Admin → Settings → Email replies and the webhook's delivery log in Resend.
+
+Leave both variables unset to keep replies in Hub only. Emails then go out exactly as before.
 
 `db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 

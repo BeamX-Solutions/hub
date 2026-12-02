@@ -15,6 +15,7 @@ export const SETTING_DEFAULTS = {
   bank_account_number: '',
   bank_account_name: '',
   time_tracking: 'off',          // 'on' shows Time in the sidebar and on tasks and clients
+  reply_within_hours: '24',      // a client message unanswered for longer than this is flagged (requests list, dashboard)
   invoice_prefix: 'INV-',
   invoice_next: '117',
   invoice_terms: 'Due on Receipt',
@@ -29,6 +30,9 @@ export type Settings = Record<SettingKey, string>;
 
 /** Whether the optional time-tracking feature is switched on (Settings). */
 export const timeTrackingOn = async () => (await getSettings()).time_tracking === 'on';
+
+/** How long a client message may wait for a reply before Hub flags it. */
+export const replyWithinHours = async () => Number((await getSettings()).reply_within_hours) || 24;
 
 export async function getSettings(): Promise<Settings> {
   const rows = await db()<{ key: string; value: string }[]>`select key, value from settings`;

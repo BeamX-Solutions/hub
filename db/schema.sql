@@ -548,3 +548,25 @@ alter table invoice_plan_items enable row level security;
 alter table invoices add column if not exists plan_id int references invoice_plans(id) on delete set null;
 alter table invoices add column if not exists plan_period date;
 create unique index if not exists invoices_plan_period on invoices (plan_id, plan_period) where plan_id is not null;
+
+-- ---- Clients reply by email (lib/replies.ts) ----
+-- Request emails to clients carry a personal Reply-To address (reply+<request>-<user>-<signature>@INBOUND_EMAIL_DOMAIN).
+-- Resend receives the reply and calls /api/inbound-email, which adds it to the request's conversation.
+alter table request_comments add column if not exists via_email boolean not null default false;
+
+-- Every email that arrived, and what Hub did with it. provider_id (Resend's id) stops a retried webhook adding a
+-- reply twice. Shown to admins in Admin → Settings.
+create table if not exists inbound_emails (
+  id            serial primary key,
+  provider_id   text not null unique,
+  from_address  text,
+  subject       text,
+  request_id    int references requests(id) on delete set null,
+  user_id       int references users(id) on delete set null,
+  comment_id    int references request_comments(id) on delete set null,
+  status        text not null default 'processing' check (status in ('processing', 'added', 'ignored', 'rejected', 'failed')),
+  reason        text,
+  received_at   timestamptz not null default now()
+);
+create index if not exists inbound_emails_recent on inbound_emails (received_at desc);
+alter table inbound_emails enable row level security;

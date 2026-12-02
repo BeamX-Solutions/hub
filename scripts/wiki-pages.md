@@ -21,10 +21,10 @@ Hub is where BeamX runs client work: requests, tasks, renewals, uptime, invoices
 - **Admin** (admins only): Team members, Settings and Errors. See [[Adding or removing a team member]] and [[Running Hub: hosting, settings and scheduled jobs]].
 
 ## Habits that keep Hub useful
-- [ ] Reply to clients in Hub, not on WhatsApp or email, so the history stays in one place.
-- [ ] Log work the client should know about. See [[Logging work clients can see]].
-- [ ] Keep every login in the Vault, never in the wiki, chat or email.
-- [ ] Write down anything you had to work out twice, as a wiki page.
+1. Reply to clients in Hub, not on WhatsApp or email, so the history stays in one place.
+2. Log work the client should know about. See [[Logging work clients can see]].
+3. Keep every login in the Vault, never in the wiki, chat or email.
+4. Write down anything you had to work out twice, as a wiki page.
 
 === Handling a client request | Using Hub | pinned
 How a client request moves from "New" to "Done". Clients send requests from their portal; the team can also open one for them (Requests → New request), e.g. after a phone call.
@@ -38,10 +38,10 @@ How a client request moves from "New" to "Done". Clients send requests from thei
 - **Declined**: we won't do it (out of scope, duplicate). Always say why in a reply.
 
 ## Steps
-- [ ] Open the request within one working day and set it to **Accepted** (or reply with questions and set **Awaiting client**).
-- [ ] If it needs real work, add a task from the request page (**Add task**) so it lands on the board with a link back. See [[Tasks and the board]].
-- [ ] Reply as you go. Each reply emails the client. You can change the status in the same step as a reply.
-- [ ] When it's finished, reply with what you did (plainly, see [[Writing to clients]]) and set **Done**.
+1. Open the request within one working day and set it to **Accepted** (or reply with questions and set **Awaiting client**).
+2. If it needs real work, add a task from the request page (**Add task**) so it lands on the board with a link back. See [[Tasks and the board]].
+3. Reply as you go. Each reply emails the client. You can change the status in the same step as a reply.
+4. When it's finished, reply with what you did (plainly, see [[Writing to clients]]) and set **Done**.
 
 ## Replies and internal notes
 - A normal reply is emailed to the client and shows in their portal.
@@ -99,9 +99,9 @@ Clients judge us by what they can see. The work log in their portal, and the "Wo
 
 ## Logging work by hand
 For work that wasn't a task, e.g. "Checked backups", "Updated WordPress plugins", "Renewed SSL certificate":
-- [ ] Open the client in Hub.
-- [ ] Type a short summary in **Log work done**, and a detail line if useful.
-- [ ] Leave **Show in the client's work log** ticked, or untick it for team-only entries.
+1. Open the client in Hub.
+2. Type a short summary in **Log work done**, and a detail line if useful.
+3. Leave **Show in the client's work log** ticked, or untick it for team-only entries.
 
 ## What's worth logging
 - Maintenance they'd never notice: updates, backups, security fixes, speed improvements.
@@ -112,31 +112,31 @@ For work that wasn't a task, e.g. "Checked backups", "Updated WordPress plugins"
 Everything to set up when a new client signs on, so nothing is missed later.
 
 ## In Hub
-- [ ] **Clients → Add client**: name, main contact and team-only notes.
-- [ ] Add their **projects** (e.g. "Website", "Booking app") on the client page.
-- [ ] **Invite their main contact** from the client page as **Client admin**. They get an email link to choose a password (it works for 7 days). Client admins can invite their own colleagues from the portal; **Client members** can send requests and see the work log, but can't invite anyone.
-- [ ] Add their **renewals**: domain, SSL, hosting, email, with expiry dates. See [[Renewals: domains, SSL and hosting]].
-- [ ] Add their **sites** to Uptime. See [[When a site goes down]].
-- [ ] Put every login for their accounts in the **Vault** under their name. See [[Using the Vault]].
-- [ ] Write a **setup note** in the wiki: use **New page** on the Wiki card on their client page (it starts from the client setup template).
+1. **Clients → Add client**: name, main contact and team-only notes.
+2. Add their **projects** (e.g. "Website", "Booking app") on the client page.
+3. **Invite their main contact** from the client page as **Client admin**. They get an email link to choose a password (it works for 7 days). Client admins can invite their own colleagues from the portal; **Client members** can send requests and see the work log, but can't invite anyone.
+4. Add their **renewals**: domain, SSL, hosting, email, with expiry dates. See [[Renewals: domains, SSL and hosting]].
+5. Add their **sites** to Uptime. See [[When a site goes down]].
+6. Put every login for their accounts in the **Vault** under their name. See [[Using the Vault]].
+7. Write a **setup note** in the wiki: use **New page** on the Wiki card on their client page (it starts from the client setup template).
 
 ## With the client
-- [ ] Tell them to expect the invite email (and to check spam).
-- [ ] Show them how to send a request, and that replies come by email but live in the portal.
-- [ ] Agree how billing works; invoices arrive by email and in their portal.
+1. Tell them to expect the invite email (and to check spam).
+2. Show them how to send a request, and that replies come by email but live in the portal.
+3. Agree how billing works; invoices arrive by email and in their portal.
 
 === When a client leaves | Clients
 Steps when a client stops working with BeamX, or moves their hosting away.
 
 ## Steps
-- [ ] Finish or decline their open requests, with a reply explaining.
-- [ ] Make sure every invoice is paid or voided.
-- [ ] Hand over access they're entitled to (domains, hosting), then update or remove those logins in the Vault.
-- [ ] **Renewals**: open each one and use **Stop tracking**, so the team stops getting reminders.
-- [ ] **Uptime**: pause or delete their sites.
-- [ ] Publish their last monthly report if they're used to getting one.
-- [ ] Set the client's status to **Archived** on their client page. Their portal users can no longer sign in. Their history stays in Hub.
-- [ ] Add a line to their wiki setup note: when they left and where things went.
+1. Finish or decline their open requests, with a reply explaining.
+2. Make sure every invoice is paid or voided.
+3. Hand over access they're entitled to (domains, hosting), then update or remove those logins in the Vault.
+4. **Renewals**: open each one and use **Stop tracking**, so the team stops getting reminders.
+5. **Uptime**: pause or delete their sites.
+6. Publish their last monthly report if they're used to getting one.
+7. Set the client's status to **Archived** on their client page. Their portal users can no longer sign in. Their history stays in Hub.
+8. Add a line to their wiki setup note: when they left and where things went.
 
 ## Paused vs archived
 - **Paused**: for clients on hold. Nothing changes for them; they can still sign in.
@@ -146,12 +146,12 @@ Steps when a client stops working with BeamX, or moves their hosting away.
 Each client gets a monthly report in their portal: work done, requests, sites, renewals coming up and invoices. Hub builds it from what's already recorded; the team adds a short note and publishes it.
 
 ## Each month
-- [ ] On the **1st**, the team gets an email that last month's reports are ready.
-- [ ] Open **Reports**. It starts on last month and lists every active client.
-- [ ] Open each client's report and read it as the client would.
-- [ ] Missing something? Log it on the client page (see [[Logging work clients can see]]); it appears in the report straight away.
-- [ ] Write the **note**: two to four friendly sentences on the month and what's next. See [[Writing to clients]].
-- [ ] **Save and publish**. It appears in their portal and their portal users get one email.
+1. On the **1st**, the team gets an email that last month's reports are ready.
+2. Open **Reports**. It starts on last month and lists every active client.
+3. Open each client's report and read it as the client would.
+4. Missing something? Log it on the client page (see [[Logging work clients can see]]); it appears in the report straight away.
+5. Write the **note**: two to four friendly sentences on the month and what's next. See [[Writing to clients]].
+6. **Save and publish**. It appears in their portal and their portal users get one email.
 
 ## Good to know
 - Publishing emails the client **once** per report. Saving changes later ("Save and update") or unpublishing and publishing again sends no new email.
@@ -166,20 +166,20 @@ Each client gets a monthly report in their portal: work done, requests, sites, r
 BeamX bills fixed prices (no hourly billing). Invoices are numbered INV-117, INV-118 and so on, and use the same layout as our Zoho invoices.
 
 ## Before the first invoice
-- [ ] An admin fills in **Settings**: business phone, email and website, bank details, the next invoice number, default terms and notes. These print on every invoice.
+1. An admin fills in **Settings**: business phone, email and website, bank details, the next invoice number, default terms and notes. These print on every invoice.
 
 ## Steps
-- [ ] **Invoices → New invoice**: pick the client, issue date, due date and terms.
-- [ ] Add one line per item: description, quantity and price (e.g. "Website maintenance, December 2026", 1 × 50,000).
-- [ ] Check it, then **Send**. The client's portal users get an email and it appears in their portal, where they can download the PDF. Sent invoices get the next number.
-- [ ] When money arrives, **Record payment** with the amount and date. Part payments are fine; the invoice is marked **Paid** when the balance reaches zero.
+1. **Invoices → New invoice**: pick the client, issue date, due date and terms.
+2. Add one line per item: description, quantity and price (e.g. "Website maintenance, December 2026", 1 × 50,000).
+3. Check it, then **Send**. The client's portal users get an email and it appears in their portal, where they can download the PDF. Sent invoices get the next number.
+4. When money arrives, **Record payment** with the amount and date. Part payments are fine; the invoice is marked **Paid** when the balance reaches zero.
 
 ## Plans: invoices that repeat
 For maintenance and hosting, set up a **plan** instead of invoicing by hand: **Invoices → Plans → New plan**.
-- [ ] Pick the client, name the plan (e.g. "Website care plan") and write what it includes. The client sees this in their portal.
-- [ ] Choose how often to bill (monthly, quarterly, yearly), the next invoice date and when payment is due.
-- [ ] Add the lines to bill. Write {period} in a line and each invoice shows the period, e.g. "Website care plan, December 2026".
-- [ ] Leave **Send each invoice automatically** unticked to get a draft to check first (the team is emailed), or tick it once you trust the plan.
+1. Pick the client, name the plan (e.g. "Website care plan") and write what it includes. The client sees this in their portal.
+2. Choose how often to bill (monthly, quarterly, yearly), the next invoice date and when payment is due.
+3. Add the lines to bill. Write {period} in a line and each invoice shows the period, e.g. "Website care plan, December 2026".
+4. Leave **Send each invoice automatically** unticked to get a draft to check first (the team is emailed), or tick it once you trust the plan.
 Pause a plan while a client is on hold.
 
 ## Fixing mistakes
@@ -193,12 +193,12 @@ Hub tracks everything that expires, for clients and for BeamX, and reminds the t
 The team gets an email 30, 14, 7 and 1 day before something expires, and once it has expired. The Renewals link in the sidebar shows how many are expired or due within 14 days.
 
 ## Adding one
-- [ ] **Renewals → Add renewal**: whose it is (a client or BeamX's own), what it is (domain, SSL, hosting, email, software), its name (e.g. acmeltd.ng), the expiry date, provider and cost.
-- [ ] Tick **Renews automatically** if it does, so we know to check rather than pay.
-- [ ] Leave **Show it in the client's portal** ticked for client renewals. They also appear in the client's monthly report when they're coming up.
+1. **Renewals → Add renewal**: whose it is (a client or BeamX's own), what it is (domain, SSL, hosting, email, software), its name (e.g. acmeltd.ng), the expiry date, provider and cost.
+2. Tick **Renews automatically** if it does, so we know to check rather than pay.
+3. Leave **Show it in the client's portal** ticked for client renewals. They also appear in the client's monthly report when they're coming up.
 
 ## When you've renewed it
-- [ ] Open it and use **Mark renewed** with the new expiry date (it suggests a year on). Reminders start again from the new date, and the client's work log shows it was renewed.
+1. Open it and use **Mark renewed** with the new expiry date (it suggests a year on). Reminders start again from the new date, and the client's work log shows it was renewed.
 
 ## When we stop managing it
 Use **Stop tracking** (e.g. the client moved their domain). No more reminders; the history stays.
@@ -207,17 +207,17 @@ Use **Stop tracking** (e.g. the client moved their domain). No more reminders; t
 Hub checks every monitored site every 5 minutes. A site counts as down after two failed checks in a row; the team gets an email when it goes down and another when it's back up.
 
 ## When the "Down" email arrives
-- [ ] Open the site in Hub (the email links to it). The error says what kind of failure it is:
+1. Open the site in Hub (the email links to it). The error says what kind of failure it is:
   - "No response within 10 seconds" or "Connection refused": the server or hosting is down or overloaded.
   - "The domain doesn't resolve (DNS)": a DNS problem, or the domain expired. Check Renewals.
   - "SSL certificate problem" or "expired": the certificate needs renewing.
   - "HTTP 500" or "HTTP 503": the site's code or database is failing.
   - "… is missing from the page": the page loads but is broken (e.g. a blank page or a database error).
-- [ ] Say in the team chat that you're on it, so two people don't work on it at once.
-- [ ] Fix it, or contact the host. Logins are in the Vault.
-- [ ] Use **Check now** after a fix to confirm it's back up.
-- [ ] If the client is likely to have noticed (more than about 15 minutes, or during business hours), tell them in plain words what happened. See [[Writing to clients]].
-- [ ] Log what you did on the client's page so it appears in their work log.
+1. Say in the team chat that you're on it, so two people don't work on it at once.
+2. Fix it, or contact the host. Logins are in the Vault.
+3. Use **Check now** after a fix to confirm it's back up.
+4. If the client is likely to have noticed (more than about 15 minutes, or during business hours), tell them in plain words what happened. See [[Writing to clients]].
+5. Log what you did on the client's page so it appears in their work log.
 
 ## Planned work
 Before a migration or planned downtime, **Pause monitoring** on the site. No checks, no alerts, and the client doesn't see it in their portal. Resume when you're done.
@@ -238,8 +238,8 @@ The Vault holds every login, API key and two-step code for BeamX and our clients
 - In the wiki, write "login in the Vault" instead of the details. (The wiki refuses pages that look like they contain a password.)
 
 ## Adding a login
-- [ ] **Vault → Add login**: choose the client (or BeamX), give it a clear name (e.g. "Acme · Hosting control panel"), the URL, username and password.
-- [ ] If the account uses an authenticator app, add its setup key: Hub then shows the current 6-digit code, so the whole team can sign in without one person's phone.
+1. **Vault → Add login**: choose the client (or BeamX), give it a clear name (e.g. "Acme · Hosting control panel"), the URL, username and password.
+2. If the account uses an authenticator app, add its setup key: Hub then shows the current 6-digit code, so the whole team can sign in without one person's phone.
 
 ## Audit
 **Vault → Access log** shows who revealed what and when. Admins should glance at it monthly.
@@ -248,15 +248,15 @@ The Vault holds every login, API key and two-step code for BeamX and our clients
 Admins manage the team under **Admin → Team members** in the sidebar.
 
 ## Adding someone
-- [ ] **Admin → Team members → Invite**: their name, work email and role. **Staff** can do everything except manage team members and Settings; **Admin** can do those too.
-- [ ] They get an email link (it works for 7 days) to choose a password.
-- [ ] On first sign-in they must set up two-step sign-in with an authenticator app, and save their recovery codes.
-- [ ] Show them [[Start here: how BeamX uses Hub]].
+1. **Admin → Team members → Invite**: their name, work email and role. **Staff** can do everything except manage team members and Settings; **Admin** can do those too.
+2. They get an email link (it works for 7 days) to choose a password.
+3. On first sign-in they must set up two-step sign-in with an authenticator app, and save their recovery codes.
+4. Show them [[Start here: how BeamX uses Hub]].
 
 ## When someone leaves
-- [ ] **Pause** their account in Admin → Team members. They are signed out everywhere immediately.
-- [ ] Change any shared passwords they knew (check **Vault → Access log** for what they revealed recently) and update the Vault.
-- [ ] Reassign their open tasks.
+1. **Pause** their account in Admin → Team members. They are signed out everywhere immediately.
+2. Change any shared passwords they knew (check **Vault → Access log** for what they revealed recently) and update the Vault.
+3. Reassign their open tasks.
 
 ## Changing a role
 Changing someone's role, pausing them or resetting their password signs them out on every device, so the change takes effect at once.
@@ -321,11 +321,11 @@ Getting a change live on a client's site safely.
 - Who is allowed to deploy, and at what times (e.g. not on Friday evenings)?
 
 ## Steps (replace with the real ones)
-- [ ] Take a backup
-- [ ] Deploy to staging and check it
-- [ ] Deploy live
-- [ ] Check the site, and use **Check now** on its Uptime page
-- [ ] Log the work for the client (see [[Logging work clients can see]])
+1. Take a backup
+2. Deploy to staging and check it
+3. Deploy live
+4. Check the site, and use **Check now** on its Uptime page
+5. Log the work for the client (see [[Logging work clients can see]])
 
 ## When it goes wrong
 - How to roll back:
@@ -341,9 +341,9 @@ Getting a change live on a client's site safely.
 - What goes into every site by default (analytics, backups, security, contact form, SSL)?
 
 ## Steps (replace with the real ones)
-- [ ] Register or connect the domain, and add it to Renewals
-- [ ] Set up hosting, and add it to Renewals
-- [ ] Put every login in the Vault
-- [ ] Build and launch
-- [ ] Add the site to Uptime
-- [ ] Write the client's setup note: see [[Onboarding a new client]]
+1. Register or connect the domain, and add it to Renewals
+2. Set up hosting, and add it to Renewals
+3. Put every login in the Vault
+4. Build and launch
+5. Add the site to Uptime
+6. Write the client's setup note: see [[Onboarding a new client]]
