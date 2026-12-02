@@ -85,6 +85,9 @@ The task board is the team's to-do list. Clients don't see tasks.
 - Directly: Tasks → New task. Give it a client if it's client work, a due date if there is one, and an owner.
 - Unassigned tasks show on the dashboard. Use **Take it** to assign one to yourself.
 
+## Recurring tasks
+For maintenance that comes round again (plugin updates, backup checks, quarterly reviews): **Tasks → Recurring → New recurring task**. Choose how often it repeats, the next due date and how many days before it the task should appear on the board. The person assigned gets an email when it does. Link the wiki procedure in its notes.
+
 ## Showing finished tasks to the client
 Client tasks have a box, ticked by default: **When done, show it in the client's work log**. When the task moves to Done, it appears in their work log and in their monthly report (e.g. "New menu page added"). Untick it for internal chores the client doesn't need to hear about. See [[Logging work clients can see]].
 
@@ -170,6 +173,14 @@ BeamX bills fixed prices (no hourly billing). Invoices are numbered INV-117, INV
 - [ ] Add one line per item: description, quantity and price (e.g. "Website maintenance, December 2026", 1 × 50,000).
 - [ ] Check it, then **Send**. The client's portal users get an email and it appears in their portal, where they can download the PDF. Sent invoices get the next number.
 - [ ] When money arrives, **Record payment** with the amount and date. Part payments are fine; the invoice is marked **Paid** when the balance reaches zero.
+
+## Plans: invoices that repeat
+For maintenance and hosting, set up a **plan** instead of invoicing by hand: **Invoices → Plans → New plan**.
+- [ ] Pick the client, name the plan (e.g. "Website care plan") and write what it includes. The client sees this in their portal.
+- [ ] Choose how often to bill (monthly, quarterly, yearly), the next invoice date and when payment is due.
+- [ ] Add the lines to bill. Write {period} in a line and each invoice shows the period, e.g. "Website care plan, December 2026".
+- [ ] Leave **Send each invoice automatically** unticked to get a draft to check first (the team is emailed), or tick it once you trust the plan.
+Pause a plan while a client is on hold.
 
 ## Fixing mistakes
 - A draft can be edited or deleted.

@@ -26,6 +26,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHead title="Tasks" sub="Client work, internal jobs and the backlog. Finished tasks stay visible here for 14 days.">
+        <Link href="/team/tasks/recurring" className="btn btn--ghost">Recurring</Link>
         <Link href={`/team/tasks/new${client !== 'all' && client !== 'internal' ? `?client=${client}` : ''}`} className="btn">New task</Link>
       </PageHead>
 

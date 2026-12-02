@@ -22,6 +22,7 @@ export type Task = {
   updated_at: Date;
   completed_at: Date | null;
   completer_name: string | null;
+  schedule_id: number | null;
 };
 
 const select = (sql: ReturnType<typeof db>) => sql`

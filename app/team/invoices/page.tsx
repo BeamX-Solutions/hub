@@ -25,6 +25,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead title="Invoices" sub="Fixed-price invoices, numbered on from your last Zoho invoice. Clients see sent invoices in their portal.">
+        <Link href="/team/invoices/plans" className="btn btn--ghost">Plans</Link>
         {me.isAdmin && <Link href="/team/settings" className="btn btn--ghost">Invoice settings</Link>}
         <Link href="/team/invoices/new" className="btn">New invoice</Link>
       </PageHead>

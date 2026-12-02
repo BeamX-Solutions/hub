@@ -37,7 +37,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         title={task.title}
         crumbs={<><Link href="/team/tasks">Tasks</Link> / #{task.id}</>}
         sub={<>
-          Created by {task.creator_name ?? 'a former user'} · {fmtDateTime(task.created_at)}
+          {task.schedule_id
+            ? <>Made by a <Link href={`/team/tasks/recurring/${task.schedule_id}`}>recurring task</Link> · {fmtDateTime(task.created_at)}</>
+            : <>Created by {task.creator_name ?? 'a former user'} · {fmtDateTime(task.created_at)}</>}
           {task.completed_at && <> · finished by {task.completer_name ?? 'a former user'} {fmtDateTime(task.completed_at)}</>}
         </>}
       >

@@ -10,16 +10,19 @@ import { listRequestsForClient } from '@/lib/requests';
 import { ExpiryBadge } from '@/components/ExpiryBadge';
 import { UptimeBadge } from '@/components/UptimeBadge';
 import { fmtPct, listMonitors } from '@/lib/uptime';
+import { dayStr, perLabel, plansForClient } from '@/lib/plans';
+import { fmtDayYear, fmtMoney } from '@/lib/format';
 
 export const metadata = { title: 'Overview' };
 
 export default async function PortalHome() {
   const me = await clientPage();
-  const [open, activity, renewals, sites] = await Promise.all([
+  const [open, activity, renewals, sites, plans] = await Promise.all([
     listRequestsForClient(me.clientId, OPEN_REQUEST_STATUSES),
     clientActivity(me.clientId, { visibleOnly: true, limit: 12 }),
     listRenewals({ clientId: me.clientId, clientView: true }),
     listMonitors({ clientId: me.clientId, clientView: true }),
+    plansForClient(me.clientId),
   ]);
   const waiting = open.filter((r) => r.status === 'awaiting_client');
 
@@ -56,6 +59,15 @@ export default async function PortalHome() {
           )}
         </div>
         <div className="stack">
+          {plans.map((p) => (
+            <div className="card" key={p.id}>
+              <div className="card__head"><h2>Your plan: {p.name}</h2></div>
+              <div className="card__body stack">
+                {p.includes && <p className="pre" style={{ margin: 0 }}>{p.includes}</p>}
+                <p className="small muted" style={{ margin: 0 }}>{fmtMoney(p.total)} {perLabel[p.frequency]} · next invoice {fmtDayYear(dayStr(p.next_issue))}</p>
+              </div>
+            </div>
+          ))}
           {sites.length > 0 && (
             <div className="card">
               <div className="card__head"><h2>Your sites</h2></div>

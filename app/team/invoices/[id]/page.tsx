@@ -21,7 +21,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHead title={inv.number} crumbs={<Link href="/team/invoices">Invoices</Link>}
-        sub={<><Link href={`/team/clients/${inv.client_id}`}>{inv.client_name}</Link>{inv.sent_at ? ` · sent ${fmtDateTime(inv.sent_at)}` : ' · draft, not sent'}</>}>
+        sub={<><Link href={`/team/clients/${inv.client_id}`}>{inv.client_name}</Link>{inv.sent_at ? ` · sent ${fmtDateTime(inv.sent_at)}` : ' · draft, not sent'}{inv.plan_id && <> · from the <Link href={`/team/invoices/plans/${inv.plan_id}`}>{inv.plan_name}</Link> plan</>}</>}>
         <a href={`/team/invoices/${inv.id}/pdf`} className="btn btn--ghost">Download PDF</a>
         {inv.status === 'draft' && <Link href={`/team/invoices/${inv.id}/edit`} className="btn btn--ghost">Edit</Link>}
       </PageHead>

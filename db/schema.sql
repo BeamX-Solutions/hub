@@ -482,3 +482,69 @@ create table if not exists app_errors (
 );
 create index if not exists app_errors_recent on app_errors (last_seen desc);
 alter table app_errors enable row level security;
+
+-- ---- Recurring tasks ----
+-- A schedule creates a task on the board ahead of each due date (lead_days before it), then moves next_due on.
+-- If runs were missed, only one task is created for the latest due date. anchor_day keeps "monthly on the 31st"
+-- on the last day of shorter months without drifting.
+create table if not exists task_schedules (
+  id              serial primary key,
+  title           text not null,
+  description     text not null default '',
+  priority        text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
+  assignee_id     int references users(id) on delete set null,
+  client_id       int references clients(id) on delete cascade,
+  show_to_client  boolean not null default true,
+  frequency       text not null check (frequency in ('weekly', 'fortnightly', 'monthly', 'quarterly', 'yearly')),
+  anchor_day      int not null check (anchor_day between 1 and 31),
+  next_due        date not null,
+  lead_days       int not null default 3 check (lead_days between 0 and 60),
+  paused_at       timestamptz,
+  last_created_on date,
+  created_by      int references users(id) on delete set null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index if not exists task_schedules_due on task_schedules (next_due) where paused_at is null;
+alter table task_schedules enable row level security;
+alter table tasks add column if not exists schedule_id int references task_schedules(id) on delete set null;
+create unique index if not exists tasks_schedule_due on tasks (schedule_id, due_on) where schedule_id is not null;
+
+-- ---- Maintenance plans (recurring invoices) ----
+-- A plan bills a client the same items every month, quarter or year. On next_issue the daily job creates the
+-- invoice (a draft for the team to check, or sent straight away if auto_send), then moves next_issue on.
+-- includes is shown to the client in their portal ("what your plan covers").
+create table if not exists invoice_plans (
+  id                 serial primary key,
+  client_id          int not null references clients(id) on delete cascade,
+  name               text not null,                      -- e.g. "Website care plan"
+  includes           text,                               -- what it covers, shown to the client
+  frequency          text not null check (frequency in ('monthly', 'quarterly', 'yearly')),
+  anchor_day         int not null check (anchor_day between 1 and 31),
+  next_issue         date not null,
+  due_days           int not null default 0 check (due_days between 0 and 90),
+  auto_send          boolean not null default false,
+  visible_to_client  boolean not null default true,
+  notes              text,                               -- invoice notes; empty uses the Settings default
+  paused_at          timestamptz,
+  created_by         int references users(id) on delete set null,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists invoice_plans_client on invoice_plans (client_id);
+alter table invoice_plans enable row level security;
+
+create table if not exists invoice_plan_items (
+  id           serial primary key,
+  plan_id      int not null references invoice_plans(id) on delete cascade,
+  position     int not null,
+  description  text not null,                            -- "{period}" becomes e.g. "December 2026"
+  qty          numeric(10, 2) not null default 1,
+  rate         numeric(14, 2) not null default 0
+);
+create index if not exists invoice_plan_items_plan on invoice_plan_items (plan_id, position);
+alter table invoice_plan_items enable row level security;
+
+alter table invoices add column if not exists plan_id int references invoice_plans(id) on delete set null;
+alter table invoices add column if not exists plan_period date;
+create unique index if not exists invoices_plan_period on invoices (plan_id, plan_period) where plan_id is not null;

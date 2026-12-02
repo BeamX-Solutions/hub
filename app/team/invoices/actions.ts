@@ -8,7 +8,7 @@ import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import {
   MAX_ITEMS, balance, createInvoice, deleteDraft, getInvoice, markSent, recordPayment, updateDraft, voidInvoice, type ItemInput,
 } from '@/lib/invoices';
-import { clientEmails } from '@/lib/notify';
+import { emailInvoice } from '@/lib/invoice-delivery';
 import { SETTING_DEFAULTS, getSettings, saveSettings, type SettingKey } from '@/lib/settings';
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
@@ -67,18 +67,7 @@ export async function sendInvoice(_prev: FormState, form: FormData): Promise<For
   const inv = await getInvoice(Number(form.get('id')));
   if (!inv) return fail('That invoice no longer exists.');
   if (!(await markSent(inv.id))) return fail('Only drafts can be sent.');
-  const s = await getSettings();
-  const to = [...new Set([...(await clientEmails(inv.client_id)), ...(inv.client_email ? [inv.client_email.toLowerCase()] : [])])];
-  await sendMail({
-    to,
-    subject: `[BeamX Hub] Invoice ${inv.number} from ${s.company_name}`,
-    heading: `Invoice ${inv.number}`,
-    lines: [
-      `${s.company_name} has sent ${inv.client_name} an invoice for ${inv.currency} ${money(Number(inv.total))}.`,
-      `Terms: ${inv.terms}. You can view it and download a PDF in your Hub portal.`,
-    ],
-    action: { label: 'View invoice', path: `/portal/invoices/${inv.id}` },
-  });
+  const to = await emailInvoice(inv);
   revalidatePath(`/team/invoices/${inv.id}`);
   revalidatePath('/team/invoices');
   return success(to.length ? `Sent. ${to.length === 1 ? to[0] : `${to.length} people at ${inv.client_name}`} will get an email, and it's in their portal.`

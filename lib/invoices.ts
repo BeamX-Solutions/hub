@@ -32,6 +32,8 @@ export type Invoice = {
   sent_at: Date | null;
   paid_at: Date | null;
   overdue: boolean;
+  plan_id: number | null;
+  plan_name: string | null;
 };
 export type InvoiceItem = { id: number; position: number; description: string; qty: string; rate: string; amount: string };
 export type Payment = { id: number; amount: string; paid_on: Date; note: string | null; recorded_by_name: string | null; created_at: Date };
@@ -51,9 +53,9 @@ export const statusTone: Record<DisplayStatus, string> = {
 
 const today = (sql: ReturnType<typeof db>) => sql`(now() at time zone 'Africa/Lagos')::date`;
 const select = (sql: ReturnType<typeof db>) => sql`
-  select i.*, c.name as client_name, c.contact_email as client_email,
+  select i.*, c.name as client_name, c.contact_email as client_email, pl.name as plan_name,
          (i.status = 'sent' and i.due_on < ${today(sql)} and i.total > i.amount_paid) as overdue
-  from invoices i join clients c on c.id = i.client_id`;
+  from invoices i join clients c on c.id = i.client_id left join invoice_plans pl on pl.id = i.plan_id`;
 
 export async function listInvoices(f: { clientId?: number | null; status?: InvoiceStatus | 'unpaid' | null; clientView?: boolean } = {}): Promise<Invoice[]> {
   const sql = db();
@@ -121,7 +123,7 @@ async function writeItems(sql: ReturnType<typeof db>, invoiceId: number, lines: 
   }
 }
 
-export async function createInvoice(inv: InvoiceInput, userId: number): Promise<{ id: number; number: string }> {
+export async function createInvoice(inv: InvoiceInput, userId: number | null): Promise<{ id: number; number: string }> {
   const sql = db();
   const number = await claimInvoiceNumber();
   const { lines, subtotal, total } = totals(inv.items);
