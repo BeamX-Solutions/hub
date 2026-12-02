@@ -417,3 +417,34 @@ create table if not exists monitor_outages (
 create index if not exists monitor_outages_monitor on monitor_outages (monitor_id, started_at desc);
 create unique index if not exists monitor_outages_open on monitor_outages (monitor_id) where ended_at is null;
 alter table monitor_outages enable row level security;
+
+-- ---- Phase 3: internal wiki ----
+-- Staff-only pages (SOPs, how-tos, client setup notes) in simple Markdown. Every save is also kept in
+-- wiki_revisions, so any earlier version can be viewed or restored.
+create table if not exists wiki_pages (
+  id          serial primary key,
+  title       text not null,
+  body        text not null default '',
+  section     text,                                              -- e.g. "Deploys", "Onboarding"
+  client_id   int references clients(id) on delete set null,     -- notes about one client's setup
+  pinned      boolean not null default false,
+  version     int not null default 1,                            -- bumped on every save, to catch clashing edits
+  created_by  int references users(id) on delete set null,
+  updated_by  int references users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create unique index if not exists wiki_pages_title on wiki_pages (lower(title));
+create index if not exists wiki_pages_client on wiki_pages (client_id);
+alter table wiki_pages enable row level security;
+
+create table if not exists wiki_revisions (
+  id          serial primary key,
+  page_id     int not null references wiki_pages(id) on delete cascade,
+  title       text not null,
+  body        text not null,
+  edited_by   int references users(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists wiki_revisions_page on wiki_revisions (page_id, created_at desc);
+alter table wiki_revisions enable row level security;

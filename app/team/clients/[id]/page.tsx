@@ -12,6 +12,7 @@ import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
 import { kindLabel, listRenewals } from '@/lib/renewals';
 import { fmtPct, listMonitors } from '@/lib/uptime';
+import { listPages } from '@/lib/wiki';
 import { UptimeBadge } from '@/components/UptimeBadge';
 import { timeTrackingOn } from '@/lib/settings';
 import { clientMinutes, fmtDuration } from '@/lib/time';
@@ -58,9 +59,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }),
   ]);
 
   return (
@@ -186,6 +187,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                     <UptimeBadge m={m} />
                   </li>
                 ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="card">
+            <div className="card__head"><h2>Wiki</h2><Link href={`/team/wiki/new?template=client&client=${client.id}&title=${encodeURIComponent(`${client.name} setup`)}`} className="small">New page</Link></div>
+            {wiki.length === 0 ? <div className="empty">No notes yet. Write down how their site is hosted and deployed.</div> : (
+              <ul className="list">
+                {wiki.map((p) => <li key={p.id}><Link href={`/team/wiki/${p.id}`} className="item-title">{p.title}</Link>{p.section && <div className="meta"><span>{p.section}</span></div>}</li>)}
               </ul>
             )}
           </div>

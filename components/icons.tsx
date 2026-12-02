@@ -52,3 +52,6 @@ export const IconReport = () => (
 export const IconUptime = () => (
   <svg {...base}><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>
 );
+export const IconWiki = () => (
+  <svg {...base}><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5v-15Z" /><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3M8 7h7M8 10.5h5" /></svg>
+);

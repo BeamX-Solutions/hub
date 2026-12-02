@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconUptime, IconVault } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWiki } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
@@ -36,6 +36,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
           <NavLink href="/team/uptime"><span className="nav-link__label"><IconUptime />Uptime</span>{counts.sites_down > 0 && <span className="nav-link__count nav-link__count--bad" title="Sites down">{counts.sites_down}</span>}</NavLink>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
+          <NavLink href="/team/wiki"><span className="nav-link__label"><IconWiki />Wiki</span></NavLink>
           {me.isAdmin && (
             <>
               <div className="nav-section">Admins only</div>
