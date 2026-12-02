@@ -242,7 +242,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             <UserRows users={users} roles={['client_admin', 'client_member']} />
             <div className="card__body" style={{ borderTop: '1px solid var(--border)' }}>
               <details className="disclosure" open={users.length === 0}>
-                <summary><span className="btn btn--ghost btn--sm">Invite someone from {client.name}</span></summary>
+                <summary><span className="btn btn--ghost btn--sm">Invite a portal user</span></summary>
                 <ActionForm action={inviteUser}>
                   <input type="hidden" name="clientId" value={client.id} />
                   <div className="fields2">

@@ -150,7 +150,7 @@ p { margin: 0; }
 .topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
 .topbar__inner { max-width: 1040px; margin: 0 auto; padding: 10px 24px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .topbar .brand { padding: 4px 0; }
-.topbar nav { display: flex; gap: 2px; flex-wrap: wrap; }
+.topbar__nav { display: flex; }
 .topbar__right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .portal-main { max-width: 1040px; margin: 0 auto; padding: 26px 24px 60px; }
 
@@ -161,7 +161,7 @@ p { margin: 0; }
 .card + .card, .stack > * + * { margin-top: 16px; }
 .grid2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
 .grid2 > .stack > * + * { margin-top: 16px; }
-.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
 .stat { padding: 14px 16px; }
 .stat__value { font-size: 26px; font-weight: 650; margin-top: 2px; }
@@ -184,7 +184,7 @@ a.item-title:hover { color: var(--accent); }
 .table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--faint); padding: 10px 16px; border-bottom: 1px solid var(--border); }
 .table td { padding: 11px 16px; border-top: 1px solid var(--border); vertical-align: middle; }
 .table tr:first-child td { border-top: 0; }
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow-x: auto; position: relative; } /* relative: keeps hidden screen-reader labels inside the scroll box */
 
 .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px; }
 .tab { padding: 6px 12px; border-radius: 6px; color: var(--muted); font-weight: 500; border: 1px solid transparent; }
@@ -336,10 +336,10 @@ details.disclosure[open] > summary { margin-bottom: 12px; }
 .pw input::-ms-reveal, .pw input::-ms-clear { display: none; }
 
 @media (max-width: 960px) {
-  .grid2, .cols2 { grid-template-columns: 1fr; }
+  .grid2, .cols2 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 780px) {
-  .shell { grid-template-columns: 1fr; }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px; }
   .brand { padding: 4px 8px; }
   .nav-section { display: none; }
@@ -570,7 +570,6 @@ input[type='text'], input[type='email'], input[type='password'], input[type='url
 
 @media (max-width: 780px) {
   .topbar__inner { padding: 10px 16px; }
-  .topbar__nav { order: 3; width: 100%; margin: 0; overflow-x: auto; gap: 16px; min-height: 40px; }
   .sidebar__nav { display: flex; flex-wrap: wrap; width: 100%; margin: 0; }
   .nav-link { padding: 8px 10px; font-size: 13.5px; }
   .msg { grid-template-columns: 30px minmax(0, 1fr); gap: 8px; }
@@ -837,3 +836,38 @@ textarea.mono { font-size: 13.5px; line-height: 1.55; }
 .search-jump { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; font-size: 13.5px; }
 .search-jump a { display: inline-flex; align-items: center; gap: 4px; }
 .msg__via { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+
+/* ---- Portal top bar: below laptop width the menu gets its own row and scrolls sideways if it must ---- */
+.topnav-link { white-space: nowrap; flex: none; }
+@media (max-width: 1060px) {
+  .topbar__inner { row-gap: 0; }
+  .topbar__right { margin-left: auto; }
+  .topbar__nav { order: 3; width: 100%; margin: 0; overflow-x: auto; gap: 18px; min-height: 42px; scrollbar-width: none; }
+  .topbar__nav::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 780px) { .topbar__nav { gap: 16px; } .topbar__right { gap: 10px; } }
+
+/* ---- Nothing may push a page wider than the screen: columns and cards shrink, long words and links wrap ---- */
+.card, .stack, .grid2 > *, .cols2 > * { min-width: 0; }
+.card { overflow-wrap: anywhere; }
+.table td, .table th { overflow-wrap: normal; }
+summary .btn { white-space: normal; text-align: left; max-width: 100%; }
+@media (max-width: 780px) { .invoice__logo { max-width: 100%; } }
+
+/* ---- Phones: lists, tables and the invoice form ---- */
+@media (max-width: 600px) {
+  /* In a list row, the title takes the full width and its badges go underneath, instead of squeezing the title. */
+  .row--between > .grow:first-child { flex: 1 1 100%; }
+  .list .row--between { justify-content: flex-start; }
+  /* Tables with four or more columns scroll sideways rather than crushing every column. */
+  .table-wrap > .table:has(th:nth-child(4)) { min-width: 620px; }
+  .table-wrap > .invoice__items { min-width: 520px; }
+  /* Invoice lines: description on its own line, quantity and rate side by side. */
+  .items-form thead { display: none; }
+  .items-form tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border); }
+  .items-form tr:first-child { border-top: 0; }
+  .items-form td { display: block; width: auto !important; padding: 0 !important; }
+  .items-form td:first-child { display: none; }
+  .items-form td:nth-child(2) { grid-column: 1 / -1; }
+  .items-form td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+}

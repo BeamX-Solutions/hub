@@ -1,8 +1,7 @@
 import 'server-only';
 import { Resend } from 'resend';
 import { appName, orgName, siteUrl } from './config';
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+import { renderEmail } from './email-template';
 
 export type Mail = {
   to: string | string[]; subject: string; heading: string; lines: string[]; action?: { label: string; path: string };
@@ -13,27 +12,13 @@ export type Mail = {
 /** Put at the top of emails that can be answered by replying. Everything from this line down is cut from a reply. */
 export const REPLY_MARKER = '##- Please type your reply above this line -##';
 
-function render(m: Mail): { html: string; text: string } {
-  const link = m.action ? `${siteUrl}${m.action.path}` : null;
-  const replyNote = m.replyTo ? 'You can reply to this email, or open Hub.' : null;
-  const html = `
-  ${m.replyTo ? `<div style="font-family:Arial,sans-serif;font-size:12px;color:#8a94a6;padding:0 0 8px">${esc(REPLY_MARKER)}</div>` : ''}
-  <div style="background:#f4f5f7;padding:32px 16px;font-family:Montserrat,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1d2433">
-    <div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e3e6eb;border-top:4px solid #0f5ae0;border-radius:10px;padding:28px">
-      <p style="font-size:12px;letter-spacing:2px;color:#02428e;font-weight:600;margin:0 0 14px;text-transform:uppercase">${esc(appName)} · ${esc(orgName)}</p>
-      <h1 style="font-size:20px;margin:0 0 14px;color:#1d1d1b">${esc(m.heading)}</h1>
-      ${m.lines.map((l) => `<p style="font-size:15px;line-height:1.55;margin:0 0 12px;white-space:pre-wrap">${esc(l)}</p>`).join('')}
-      ${link ? `<p style="margin:22px 0 0"><a href="${link}" style="display:inline-block;background:#0f5ae0;color:#fff;padding:11px 18px;border-radius:7px;text-decoration:none;font-size:14px;font-weight:600">${esc(m.action!.label)}</a></p>` : ''}
-      ${replyNote ? `<p style="font-size:13px;color:#6b7280;margin:18px 0 0">${esc(replyNote)}</p>` : ''}
-    </div>
-  </div>`;
-  const text = [
-    m.replyTo ? `${REPLY_MARKER}\n` : '',
-    m.heading, '', ...m.lines.flatMap((l) => [l, '']),
-    link ? `${m.action!.label}: ${link}` : '',
-    replyNote ?? '',
-  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n').trim();
-  return { html, text };
+function render(m: Mail) {
+  return renderEmail({
+    heading: m.heading, lines: m.lines, siteUrl, appName, orgName,
+    action: m.action ? { label: m.action.label, url: `${siteUrl}${m.action.path}` } : undefined,
+    replyMarker: m.replyTo ? REPLY_MARKER : undefined,
+    replyNote: m.replyTo ? 'You can reply to this email, or open Hub.' : undefined,
+  });
 }
 
 const recipients = (m: Mail) => (Array.isArray(m.to) ? m.to : [m.to]).filter(Boolean);

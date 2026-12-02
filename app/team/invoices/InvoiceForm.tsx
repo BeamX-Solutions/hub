@@ -13,9 +13,9 @@ export function InvoiceForm({ inv, items = [], clients, s, today, defaultClientI
     return (
       <tr key={i}>
         <td className="faint">{i + 1}</td>
-        <td><textarea name={`desc_${i}`} rows={1} defaultValue={it?.description ?? ''} placeholder={i === 0 ? 'e.g. Customer Bookings Campaign' : ''} aria-label={`Line ${i + 1} description`} /></td>
-        <td><input name={`qty_${i}`} inputMode="decimal" defaultValue={it ? Number(it.qty) : ''} placeholder={i === 0 ? '1' : ''} aria-label={`Line ${i + 1} quantity`} /></td>
-        <td><input name={`rate_${i}`} inputMode="decimal" defaultValue={it ? Number(it.rate) : ''} placeholder={i === 0 ? '3500000' : ''} aria-label={`Line ${i + 1} rate`} /></td>
+        <td data-label={`Line ${i + 1}`}><textarea name={`desc_${i}`} rows={1} defaultValue={it?.description ?? ''} placeholder={i === 0 ? 'e.g. Customer Bookings Campaign' : ''} aria-label={`Line ${i + 1} description`} /></td>
+        <td data-label="Qty"><input name={`qty_${i}`} inputMode="decimal" defaultValue={it ? Number(it.qty) : ''} placeholder={i === 0 ? '1' : ''} aria-label={`Line ${i + 1} quantity`} /></td>
+        <td data-label="Rate (NGN)"><input name={`rate_${i}`} inputMode="decimal" defaultValue={it ? Number(it.rate) : ''} placeholder={i === 0 ? '3500000' : ''} aria-label={`Line ${i + 1} rate`} /></td>
       </tr>
     );
   };
