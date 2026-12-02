@@ -1,6 +1,7 @@
 import { Brand } from './Brand';
-import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWiki } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWiki } from './icons';
 import { NavLink } from './NavLink';
+import { NavMenu } from './NavMenu';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
 import { logout } from '@/app/(auth)/actions';
@@ -18,33 +19,37 @@ export async function TeamShell({ me, children }: { me: Session; children: React
            (select count(*)::int from renewals where stopped_at is null
               and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
            exists (select 1 from time_timers where user_id = ${me.id}) as timer_running,
-           (select count(*)::int from monitors where status = 'down' and paused_at is null) as sites_down`;
+           (select count(*)::int from monitors where status = 'down' and paused_at is null) as sites_down,
+           (select count(*)::int from app_errors where resolved_at is null) as open_errors`;
   const timeOn = await timeTrackingOn();
   return (
     <div className="shell">
       <aside className="sidebar">
         <Brand href="/team" sub="BeamX team" />
-        <nav className="sidebar__nav" aria-label="Main">
+        <NavMenu>
           <NavLink href="/team" exact><span className="nav-link__label"><IconDashboard />Dashboard</span></NavLink>
           <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
           <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
           <NavLink href="/team/calendar"><span className="nav-link__label"><IconCalendar />Calendar</span></NavLink>
           {timeOn && <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>}
+
+          <div className="nav-section">Clients</div>
+          <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/reports"><span className="nav-link__label"><IconReport />Reports</span></NavLink>
           <NavLink href="/team/invoices"><span className="nav-link__label"><IconInvoice />Invoices</span></NavLink>
-          <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
           <NavLink href="/team/uptime"><span className="nav-link__label"><IconUptime />Uptime</span>{counts.sites_down > 0 && <span className="nav-link__count nav-link__count--bad" title="Sites down">{counts.sites_down}</span>}</NavLink>
+
+          <div className="nav-section">Team</div>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
           <NavLink href="/team/wiki"><span className="nav-link__label"><IconWiki />Wiki</span></NavLink>
           {me.isAdmin && (
-            <>
-              <div className="nav-section">Admins only</div>
-              <NavLink href="/team/people"><span className="nav-link__label"><IconPerson />Team members</span></NavLink>
-              <NavLink href="/team/settings"><span className="nav-link__label"><IconSettings />Settings</span></NavLink>
-            </>
+            <NavLink href="/team/settings" also={['/team/people', '/team/errors']}>
+              <span className="nav-link__label"><IconSettings />Admin</span>
+              {counts.open_errors > 0 && <span className="nav-link__count nav-link__count--bad" title="Open errors">{counts.open_errors}</span>}
+            </NavLink>
           )}
-        </nav>
+        </NavMenu>
         <div className="sidebar__foot">
           <NavLink href="/account" className="me" exact>
             <Avatar name={me.name} size="md" />

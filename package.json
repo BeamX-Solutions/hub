@@ -11,7 +11,8 @@
     "db:local": "node scripts/local-db.mjs",
     "create-admin": "node scripts/create-admin.mjs",
     "reset-2fa": "node scripts/reset-2fa.mjs",
-    "seed-wiki": "node scripts/seed-wiki.mjs"
+    "seed-wiki": "node scripts/seed-wiki.mjs",
+    "test:e2e": "node scripts/test-e2e.mjs"
   },
   "dependencies": {
     "next": "^15.5.29",

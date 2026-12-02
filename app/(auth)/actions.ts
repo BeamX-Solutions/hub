@@ -10,18 +10,32 @@ import {
   MIN_PASSWORD, TOKEN_DAYS, findLogin, getUser, getUserByEmail, issueToken, redeemToken, setPassword,
 } from '@/lib/users';
 import { siteUrl } from '@/lib/config';
+import { clearAttempts, clientIp, isLimited, recordAttempt } from '@/lib/ratelimit';
 
 const slow = () => new Promise((r) => setTimeout(r, 700)); // slows down password guessing
 
+// Password guessing: per account and per network, counted over 15 minutes. Locked attempts don't check the
+// password at all, so a locked account can't be used to test guesses.
+const LOGIN_WINDOW = 15;
+const loginLimits = (email: string, ip: string) => [
+  { key: `login:${email.toLowerCase()}`, max: 8 },
+  { key: `login-ip:${ip}`, max: 40 },
+];
+const LOCKED = `Too many sign-in attempts. Wait ${LOGIN_WINDOW} minutes and try again, or reset your password.`;
+
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
   if (!sessionConfigured()) return fail('Hub is not configured yet: SESSION_SECRET is missing.');
-  const email = String(form.get('email') ?? '').trim();
+  const email = String(form.get('email') ?? '').trim().slice(0, 200);
   const password = String(form.get('password') ?? '');
+  const limits = loginLimits(email, await clientIp());
+  if (await isLimited(limits, LOGIN_WINDOW)) { await slow(); return fail(LOCKED); }
   const user = email && password ? await findLogin(email, password).catch((e) => { console.error('login failed', e); return null; }) : null;
   if (!user) {
+    if (email) await recordAttempt(limits.map((l) => l.key));
     await slow();
     return fail('That email and password do not match. Please try again.');
   }
+  await clearAttempts(limits[0].key);
   redirect(await signInAfterPassword(user, form.get('next')));
 }
 
@@ -44,6 +58,11 @@ export async function setPasswordFromLink(_prev: FormState, form: FormData): Pro
 export async function requestReset(_prev: FormState, form: FormData): Promise<FormState> {
   const email = String(form.get('email') ?? '').trim();
   if (!z.email().safeParse(email).success) return fail('Enter the email address you sign in with.');
+  // Stops the form being used to flood someone's inbox: 3 emails per address and 10 per network each hour.
+  const ip = await clientIp();
+  const limits = [{ key: `reset:${email.toLowerCase()}`, max: 3 }, { key: `reset-ip:${ip}`, max: 10 }];
+  if (await isLimited(limits, 60)) return fail('Too many reset requests. Check your inbox (and spam) for the last link, or try again in an hour.');
+  await recordAttempt(limits.map((l) => l.key));
   const user = await getUserByEmail(email).catch(() => null);
   if (user && user.active) {
     const token = await issueToken(user.id, user.has_password ? 'reset' : 'invite');
@@ -68,8 +87,10 @@ export async function requestReset(_prev: FormState, form: FormData): Promise<Fo
 export async function changeOwnPassword(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await getSession();
   if (!me) return fail('Please sign in again.');
+  const limit = [{ key: `change-password:${me.id}`, max: 8 }];
+  if (await isLimited(limit, LOGIN_WINDOW)) return fail(`Too many wrong attempts. Wait ${LOGIN_WINDOW} minutes and try again.`);
   const check = await findLogin(me.email, String(form.get('current') ?? ''));
-  if (!check) { await slow(); return fail('Your current password is not right.'); }
+  if (!check) { await recordAttempt([limit[0].key]); await slow(); return fail('Your current password is not right.'); }
   const p = password.safeParse(form.get('password'));
   if (!p.success) return fail(p.error.issues[0].message);
   if (p.data !== form.get('confirm')) return fail('The two new passwords do not match.');

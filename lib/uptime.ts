@@ -169,7 +169,7 @@ export function publicTarget(raw: string): string | null {
   try { u = new URL(raw); } catch { return 'Enter a full web address, e.g. https://acmeltd.ng'; }
   if (!/^https?:$/.test(u.protocol)) return 'Only http:// and https:// addresses can be checked.';
   if (u.username || u.password) return 'Leave the username and password out of the address.';
-  if (process.env.UPTIME_ALLOW_PRIVATE === '1') return null; // local testing only
+  if (process.env.UPTIME_TEST_HOST && u.host === process.env.UPTIME_TEST_HOST) return null; // the e2e tests' fake site only
   const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.') && !net.isIP(host)) {
     return 'That address is not on the public internet.';

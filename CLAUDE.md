@@ -30,7 +30,8 @@ How to run and deploy: see README.md.
 - `npm run db:local` starts PGlite on port 5433 (data in `.local-db/`, which is gitignored and safe to delete). It needs `DB_MAX_CONNECTIONS=1` in `.env.local` because the PGlite socket server mixes up concurrent connections.
 - Without `RESEND_API_KEY`, emails are skipped and their links are logged to the dev server console.
 - On Windows, don't run `next build` while `next dev` is using `.next` (file-lock errors). Stop dev and delete `.next` first.
-- Verify changes with `npm run typecheck` and `next build`. For flows, submitting forms without JavaScript (Next.js progressive enhancement) works well for end-to-end checks.
+- Verify changes with `npm run typecheck`, `npx next build` and `npm run test:e2e` (tests in `tests/e2e/`, which submit forms without JavaScript; the runner starts its own in-memory database, app and fake website with email and storage off). Add a test file for each new feature. GitHub runs all of this on every push.
+- Starting a server by hand for testing: do it from Bash with empty values (`RESEND_API_KEY= SUPABASE_URL= …`). PowerShell can't set an empty variable, so Next.js would load the real ones from `.env.local`.
 
 ## Roadmap
 - **Phase 1 (done, 2026-12-01):** invite-link auth and roles (admin, staff, client_admin, client_member), requests with threads and internal notes, task board, clients and projects, activity/work log, dashboard, email notifications.

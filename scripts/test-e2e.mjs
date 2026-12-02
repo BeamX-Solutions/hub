@@ -1,0 +1,118 @@
+// End-to-end tests. Starts a throwaway in-memory Postgres (PGlite), applies db/schema.sql, starts the built app with
+// emails and file storage switched off, starts a fake website for the uptime tests, then runs every tests/e2e/*.mjs
+// file. Each test gets a fresh admin. Nothing touches .local-db, Supabase or Resend.
+// Usage: npx next build && npm run test:e2e            (or: npm run test:e2e -- wiki uptime   to run some)
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const DB_PORT = 5544, APP_PORT = 3300, SITE_PORT = 3299;
+const base = `http://localhost:${APP_PORT}`;
+const only = process.argv.slice(2);
+
+if (!existsSync(path.join(root, '.next', 'BUILD_ID'))) {
+  console.error('No production build found. Run `npx next build` first.');
+  process.exit(1);
+}
+
+// ---- database
+const db = await PGlite.create();
+await db.exec(readFileSync(path.join(root, 'db', 'schema.sql'), 'utf8'));
+// Two clients with a project each: most tests need clients to work with.
+for (const name of ['Acme Bakery', 'Zed Logistics']) {
+  const { rows: [c] } = await db.query('insert into clients (name) values ($1) returning id', [name]);
+  await db.query('insert into projects (client_id, name) values ($1, $2)', [c.id, 'Website']);
+}
+const server = new PGLiteSocketServer({ db, port: DB_PORT, host: '127.0.0.1', maxConnections: 20 });
+await server.start();
+
+async function newAdmin(label) {
+  const email = `${label}-${randomBytes(3).toString('hex')}@example.test`;
+  const { rows: [u] } = await db.query(`insert into users (email, name, kind, role) values ($1, $2, 'staff', 'admin') returning id`, [email, `Test ${label}`]);
+  const token = randomBytes(32).toString('base64url');
+  await db.query(`insert into password_tokens (token_hash, user_id, purpose, expires_at) values ($1, $2, 'invite', now() + interval '1 day')`,
+    [createHash('sha256').update(token).digest('hex'), u.id]);
+  return { email, token };
+}
+
+// ---- fake client website for the uptime tests: /set?mode=up|down|nokw switches what /site returns
+let mode = 'up';
+const site = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/set') { mode = u.searchParams.get('mode') ?? 'up'; res.end(mode); return; }
+  if (mode === 'down') { res.writeHead(503); res.end('Service unavailable'); return; }
+  res.writeHead(200, { 'content-type': 'text/html' });
+  res.end(mode === 'nokw' ? '<h1>Database error</h1>' : '<h1>Welcome to Acme Ltd</h1>');
+}).listen(SITE_PORT, '127.0.0.1');
+
+// ---- the app. Empty values (not missing ones) stop Next.js filling them in from .env.local.
+const cronSecret = randomBytes(24).toString('base64url');
+const env = {
+  ...process.env,
+  NODE_ENV: 'production',
+  DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${DB_PORT}/postgres`,
+  DB_MAX_CONNECTIONS: '1',
+  SITE_URL: base,
+  SESSION_SECRET: randomBytes(48).toString('base64'),
+  ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  CRON_SECRET: cronSecret,
+  RESEND_API_KEY: '', EMAIL_FROM: '', TEAM_ALERT_EMAILS: '',
+  SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '',
+  UPTIME_TEST_HOST: `127.0.0.1:${SITE_PORT}`,
+  HUB_E2E: '1',
+};
+const app = spawn(process.execPath, [path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(APP_PORT)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let appLog = '';
+app.stdout.on('data', (d) => { appLog += d; });
+app.stderr.on('data', (d) => { appLog += d; });
+
+const stopAll = async (code) => {
+  app.kill();
+  site.close();
+  await server.stop().catch(() => {});
+  await db.close().catch(() => {});
+  process.exit(code);
+};
+
+for (let i = 0; ; i++) {
+  try { if ((await fetch(`${base}/login`)).ok) break; } catch {}
+  if (i > 90 || app.exitCode != null) { console.error(`The app did not start.\n${appLog.slice(-3000)}`); await stopAll(1); }
+  await new Promise((r) => setTimeout(r, 1000));
+}
+
+// ---- run the tests one at a time
+const dir = path.join(root, 'tests', 'e2e');
+const files = readdirSync(dir).filter((f) => f.endsWith('.mjs') && !f.startsWith('_') && (!only.length || only.some((o) => f.includes(o)))).sort();
+const results = [];
+for (const f of files) {
+  const admin = await newAdmin(f.replace(/\.mjs$/, ''));
+  const started = Date.now();
+  const out = await new Promise((resolve) => {
+    const p = spawn(process.execPath, [path.join(dir, f), base, admin.token, cronSecret, admin.email],
+      { cwd: root, env: { ...process.env, E2E_FAKE_SITE: `http://127.0.0.1:${SITE_PORT}`, E2E_DATABASE_URL: env.DATABASE_URL }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let text = '';
+    p.stdout.on('data', (d) => { text += d; });
+    p.stderr.on('data', (d) => { text += d; });
+    const timer = setTimeout(() => { p.kill(); text += '\nTIMED OUT after 5 minutes'; }, 300_000);
+    p.on('close', (code) => { clearTimeout(timer); resolve({ code, text }); });
+  });
+  const failed = out.text.split('\n').filter((l) => /^FAIL|Error|TIMED OUT/.test(l));
+  const summary = out.text.match(/(\d+) passed, (\d+) failed/);
+  const ok = out.code === 0;
+  results.push({ f, ok, summary: summary ? summary[0] : (out.text.match(/all (portal )?pages ok/)?.[0] ?? '') });
+  console.log(`${ok ? 'ok  ' : 'FAIL'}  ${f.padEnd(22)} ${results.at(-1).summary}  (${Math.round((Date.now() - started) / 1000)}s)`);
+  if (!ok) console.log((failed.length ? failed : out.text.split('\n').slice(-15)).map((l) => `        ${l}`).join('\n'));
+}
+
+const bad = results.filter((r) => !r.ok);
+// No email may have been sent: every email must have been skipped.
+const sentMail = /email failed|resend/i.test(appLog) && !/email skipped/.test(appLog);
+console.log(`\n${results.length - bad.length} of ${results.length} test files passed.${sentMail ? ' WARNING: the app log mentions Resend.' : ''}`);
+if (bad.length && process.env.E2E_SHOW_APP_LOG) console.log(appLog.slice(-5000));
+await stopAll(bad.length ? 1 : 0);

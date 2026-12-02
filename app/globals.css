@@ -802,3 +802,26 @@ section:first-child > .time-day { border-top: 0; }
 .wiki-page .card__body { padding: 24px 28px; }
 .list li.is-current { background: var(--accent-soft); }
 textarea.mono { font-size: 13.5px; line-height: 1.55; }
+
+/* ---- Sidebar: the list of links scrolls on its own; logo and account stay put. Phones get a Menu button. ---- */
+.sidebar { overflow: hidden; }
+.sidebar__nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; align-content: start; margin-right: -8px; padding-right: 8px; scrollbar-width: thin; overscroll-behavior: contain; }
+.nav-link { padding: 8px 12px; }
+.nav-section { margin: 14px 12px 4px; }
+.nav-toggle { display: none; }
+@media (max-height: 820px) and (min-width: 781px) {
+  .brand { padding-bottom: 8px; }
+  .nav-link { padding: 6px 12px; font-size: 14px; }
+  .nav-section { margin: 10px 12px 2px; }
+  .sidebar__foot { padding-top: 8px; gap: 4px; }
+}
+@media (max-width: 780px) {
+  .sidebar { overflow: visible; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .nav-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+  .sidebar__nav { display: none; order: 3; width: 100%; flex-direction: column; flex-wrap: nowrap; overflow: visible; margin: 4px 0 0; padding: 0; }
+  .sidebar__nav.is-open { display: flex; }
+  .sidebar__nav .nav-section { display: block; margin: 12px 10px 2px; }
+  .sidebar__nav .nav-link { padding: 10px 12px; font-size: 15px; }
+  .sidebar__foot { order: 4; width: 100%; }
+  .sidebar__nav:not(.is-open) ~ .sidebar__foot { display: none; }
+}

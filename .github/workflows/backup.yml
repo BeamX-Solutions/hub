@@ -1,0 +1,52 @@
+# Nightly backup of Hub's database (everything in the public schema: clients, requests, invoices, the Vault's
+# encrypted secrets, the wiki...). The dump is encrypted with BACKUP_PASSPHRASE before it leaves the job and is kept
+# as a workflow artifact for 30 days. Restoring is described in the README ("Backups").
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   BACKUP_DATABASE_URL  the same Supabase session pooler connection string (port 5432) as DATABASE_URL on Vercel
+#   BACKUP_PASSPHRASE    a long random passphrase. Keep a copy outside GitHub: without it the backups can't be opened.
+#
+# Not included: files attached to requests (they live in Supabase Storage) and the Vault's ENCRYPTION_KEY, which is
+# needed to read Vault secrets and two-step sign-in after a restore. Keep that key safe separately.
+name: Database backup
+
+on:
+  schedule:
+    - cron: '0 2 * * *' # 03:00 Lagos time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Dump and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Add the BACKUP_DATABASE_URL and BACKUP_PASSPHRASE secrets to the repository first."
+            exit 1
+          fi
+          umask 077
+          # pg_dump from Postgres 17 can dump Supabase's Postgres 15 and 17. Only Hub's own tables (public schema).
+          docker run --rm -e DATABASE_URL postgres:17 \
+            sh -c 'pg_dump "$DATABASE_URL" --schema=public --no-owner --no-privileges --format=custom' > hub.dump
+          test -s hub.dump
+          name="hub-db-$(date -u +%Y-%m-%d-%H%M).dump.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+            -o "$name" hub.dump 3<<< "$BACKUP_PASSPHRASE"
+          shred -u hub.dump
+          echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
+          ls -l "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

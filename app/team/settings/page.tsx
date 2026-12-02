@@ -1,3 +1,5 @@
+import { AdminTabs } from '@/components/AdminTabs';
+import { countOpenErrors } from '@/lib/errors';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { PageHead } from '@/components/ui';
 import { adminPage } from '@/lib/auth';
@@ -21,7 +23,8 @@ export default async function SettingsPage() {
   );
   return (
     <div className="narrow-form">
-      <PageHead title="Settings" sub="What is printed on invoices, and optional features. Admins only." />
+      <PageHead title="Admin" sub="What is printed on invoices, and optional features. Admins only." />
+      <AdminTabs openErrors={await countOpenErrors()} />
       <ActionForm action={saveSettingsAction} reset={false} className="form">
         <div className="card">
           <div className="card__head"><h2>Business details</h2></div>

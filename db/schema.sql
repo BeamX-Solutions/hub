@@ -448,3 +448,37 @@ create table if not exists wiki_revisions (
 );
 create index if not exists wiki_revisions_page on wiki_revisions (page_id, created_at desc);
 alter table wiki_revisions enable row level security;
+
+-- ---- Hardening: sign-in throttling ----
+-- One row per failed sign-in (or reset request), keyed by e.g. "email:ada@x.com" or "ip:1.2.3.4". Rows older than a
+-- day are deleted as new ones arrive. Counted in the database because Vercel runs many separate server instances.
+create table if not exists auth_attempts (
+  id          bigserial primary key,
+  key         text not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists auth_attempts_key on auth_attempts (key, created_at desc);
+create index if not exists auth_attempts_age on auth_attempts (created_at);
+alter table auth_attempts enable row level security;
+
+-- ---- Hardening: error tracking ----
+-- Server errors (from instrumentation.ts) and browser errors (from /api/errors), grouped by a fingerprint of the
+-- error and the route, so a recurring error is one row with a count. Admins see them on /team/errors.
+create table if not exists app_errors (
+  id           serial primary key,
+  fingerprint  text not null unique,
+  source       text not null check (source in ('server', 'browser')),
+  name         text,
+  message      text not null,
+  route        text,
+  method       text,
+  digest       text,
+  stack        text,
+  count        int not null default 1,
+  first_seen   timestamptz not null default now(),
+  last_seen    timestamptz not null default now(),
+  emailed_at   timestamptz,
+  resolved_at  timestamptz
+);
+create index if not exists app_errors_recent on app_errors (last_seen desc);
+alter table app_errors enable row level security;

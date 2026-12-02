@@ -79,6 +79,31 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 
 Team members set up two-step sign-in (an authenticator app) the first time they sign in. If the only admin loses their phone and their recovery codes, run `npm run reset-2fa -- them@beamxsolutions.com` with the production `DATABASE_URL` in front.
 
+### Backups (GitHub Actions)
+
+`.github/workflows/backup.yml` copies Hub's database every night at 03:00 Lagos time, encrypts the copy and keeps it for 30 days under the repository's **Actions** tab. To turn it on:
+
+1. Make a long random passphrase (`openssl rand -base64 32`) and keep a copy somewhere safe outside GitHub, e.g. a password manager. Without it the backups can't be opened.
+2. In GitHub, open the repository's **Settings → Secrets and variables → Actions** and add two repository secrets:
+   - `BACKUP_DATABASE_URL`: the same Supabase session pooler string as `DATABASE_URL` on Vercel.
+   - `BACKUP_PASSPHRASE`: the passphrase.
+3. Under **Actions → Database backup**, choose **Run workflow** once to check it works. GitHub emails you if a nightly run fails.
+
+The backup covers every Hub table. It doesn't include files attached to requests (they stay in Supabase Storage) or `ENCRYPTION_KEY`. Without that key, a restored Vault and everyone's two-step sign-in can't be read, so keep it safe separately.
+
+To restore, download the backup from the workflow run's **Artifacts**, unzip it, then:
+
+```bash
+gpg --decrypt hub-db-YYYY-MM-DD-HHMM.dump.gpg > hub.dump      # asks for the passphrase
+pg_restore --no-owner --no-privileges --clean --if-exists -d "$DATABASE_URL" hub.dump
+```
+
+Restore into a new Supabase project first if you only need to look something up; `--clean` replaces the tables in the database you point it at.
+
+### Tests
+
+`npm run test:e2e` runs the end-to-end tests in `tests/e2e/` against a production build (`npx next build` first). It starts its own throwaway database, app and fake website, with emails and file storage switched off, so it never touches Supabase or Resend. Run some with `npm run test:e2e -- wiki uptime`. GitHub runs typecheck, build and every test on each push (`.github/workflows/ci.yml`).
+
 ### Uptime checks (cron-job.org)
 
 Vercel's Hobby plan only runs its own scheduled jobs once a day, so a free [cron-job.org](https://cron-job.org) job calls Hub every 5 minutes instead:

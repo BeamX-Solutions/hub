@@ -18,7 +18,7 @@ Hub is where BeamX runs client work: requests, tasks, renewals, uptime, invoices
 - **Uptime**: see [[When a site goes down]].
 - **Vault**: logins and keys. See [[Using the Vault]].
 - **Wiki**: this. Procedures, how-tos and client setup notes.
-- **Admins only**: Team members and Settings. See [[Adding or removing a team member]] and [[Running Hub: hosting, settings and scheduled jobs]].
+- **Admin** (admins only): Team members, Settings and Errors. See [[Adding or removing a team member]] and [[Running Hub: hosting, settings and scheduled jobs]].
 
 ## Habits that keep Hub useful
 - [ ] Reply to clients in Hub, not on WhatsApp or email, so the history stays in one place.
@@ -234,16 +234,16 @@ The Vault holds every login, API key and two-step code for BeamX and our clients
 **Vault → Access log** shows who revealed what and when. Admins should glance at it monthly.
 
 === Adding or removing a team member | Team & access
-Admins manage the team under **Team members** (Admins only in the sidebar).
+Admins manage the team under **Admin → Team members** in the sidebar.
 
 ## Adding someone
-- [ ] **Team members → Invite**: their name, work email and role. **Staff** can do everything except manage team members and Settings; **Admin** can do those too.
+- [ ] **Admin → Team members → Invite**: their name, work email and role. **Staff** can do everything except manage team members and Settings; **Admin** can do those too.
 - [ ] They get an email link (it works for 7 days) to choose a password.
 - [ ] On first sign-in they must set up two-step sign-in with an authenticator app, and save their recovery codes.
 - [ ] Show them [[Start here: how BeamX uses Hub]].
 
 ## When someone leaves
-- [ ] **Pause** their account in Team members. They are signed out everywhere immediately.
+- [ ] **Pause** their account in Admin → Team members. They are signed out everywhere immediately.
 - [ ] Change any shared passwords they knew (check **Vault → Access log** for what they revealed recently) and update the Vault.
 - [ ] Reassign their open tasks.
 
@@ -259,7 +259,7 @@ Every team member signs in with a password and a 6-digit code from an authentica
 
 ## Lost phone
 - You can sign in with one of your **recovery codes** in place of the 6-digit code.
-- To move to a new phone, ask an admin to use **Reset two-step sign-in** next to your name in Team members. You set it up again at your next sign-in.
+- To move to a new phone, ask an admin to use **Reset two-step sign-in** next to your name in Admin → Team members. You set it up again at your next sign-in.
 - Keep recovery codes somewhere safe. Your Account page shows how many are left and can create a new set.
 - If the **only admin** is locked out, someone with access to the production database runs the reset script described in [[Running Hub: hosting, settings and scheduled jobs]].
 
@@ -282,6 +282,12 @@ How Hub itself is run. For admins.
 
 ## After a code update that changes the database
 Run the database setup command (npm run db:setup) against the production database before or right after deploying. It is safe to run more than once.
+
+## Backups
+Every night at 03:00 Lagos time, GitHub copies Hub's database, encrypts it and keeps it for 30 days (repository → Actions → Database backup). The passphrase is in the Vault. Attached files and ENCRYPTION_KEY are not in the backup. The README explains how to restore.
+
+## When something breaks
+Admins get an email when Hub hits an error, and **Admin → Errors** lists them with how often they happened. Mark an error fixed once it's dealt with; if it comes back, it reopens and emails again.
 
 ## Settings (admins)
 Business details and bank details for invoices, invoice numbering, default invoice notes and terms, and optional features. Time tracking is switched off because BeamX bills fixed prices.

@@ -1,3 +1,5 @@
+import { AdminTabs } from '@/components/AdminTabs';
+import { countOpenErrors } from '@/lib/errors';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { PageHead } from '@/components/ui';
 import { UserRows } from '@/components/UserRows';
@@ -12,7 +14,8 @@ export default async function PeoplePage() {
   const staff = await listStaff();
   return (
     <>
-      <PageHead title="Team members" sub="BeamX staff who can sign in to the team side of Hub." />
+      <PageHead title="Admin" sub="BeamX staff who can sign in to the team side of Hub." />
+      <AdminTabs openErrors={await countOpenErrors()} />
       <div className="grid2">
         <div className="card">
           <UserRows users={staff} roles={['staff', 'admin']} meId={me.id} />
