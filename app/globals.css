@@ -764,3 +764,17 @@ section:first-child > .time-day { border-top: 0; }
   .report { border: 0; box-shadow: none; padding: 0; }
   a { color: inherit; text-decoration: none; }
 }
+
+/* ---- Uptime ---- */
+.notice--warn { background: var(--warn-soft); color: var(--warn); display: block; }
+.notice--warn code { color: inherit; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+.dot--down { animation: dot-pulse 1.6s ease-in-out infinite; }
+@keyframes dot-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dot--down { animation: none; } }
+.checks-strip { display: flex; align-items: flex-end; gap: 2px; height: 44px; padding: 14px 16px 0; }
+.checks-strip span { flex: 1; min-width: 3px; border-radius: 2px; background: var(--ok); opacity: 0.85; }
+.checks-strip span.is-bad { background: var(--danger); opacity: 1; height: 100% !important; }
+.checks-strip__legend { display: flex; justify-content: space-between; padding: 6px 16px 14px; }
+.site-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nav-link__count--bad { background: var(--danger); color: #fff; }

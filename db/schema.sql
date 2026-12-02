@@ -363,3 +363,57 @@ create table if not exists client_reports (
   primary key (client_id, month)
 );
 alter table client_reports enable row level security;
+
+-- ---- Phase 3: uptime monitoring ----
+-- Sites Hub checks every few minutes (an external scheduler calls /api/cron/uptime). A site is "down" after two
+-- failed checks in a row; each down spell is an outage, which is what uptime percentages are worked out from.
+create table if not exists monitors (
+  id                 serial primary key,
+  client_id          int references clients(id) on delete cascade,          -- null: one of BeamX's own sites
+  project_id         int references projects(id) on delete set null,
+  name               text not null,
+  url                text not null check (url ~* '^https?://'),
+  keyword            text,                                                  -- must appear on the page, if set
+  visible_to_client  boolean not null default true,
+  paused_at          timestamptz,
+  status             text not null default 'unknown' check (status in ('unknown', 'up', 'down')),
+  fail_streak        int not null default 0,
+  failing_since      timestamptz,                                           -- first failed check of the current streak
+  last_checked_at    timestamptz,
+  last_ms            int,
+  last_error         text,
+  ssl_expires_on     date,
+  ssl_checked_at     timestamptz,
+  ssl_alerted_for    date,                                                  -- the expiry date the team was warned about
+  created_by         int references users(id) on delete set null,
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now()
+);
+create index if not exists monitors_client on monitors (client_id);
+alter table monitors enable row level security;
+
+-- Recent individual checks (kept for 30 days) for the response-time strip on a site's page.
+create table if not exists monitor_checks (
+  id           bigserial primary key,
+  monitor_id   int not null references monitors(id) on delete cascade,
+  checked_at   timestamptz not null default now(),
+  ok           boolean not null,
+  ms           int,
+  status_code  int,
+  error        text
+);
+create index if not exists monitor_checks_recent on monitor_checks (monitor_id, checked_at desc);
+create index if not exists monitor_checks_age on monitor_checks (checked_at);
+alter table monitor_checks enable row level security;
+
+-- Each time a site was down: kept for good, for uptime percentages and monthly reports.
+create table if not exists monitor_outages (
+  id          serial primary key,
+  monitor_id  int not null references monitors(id) on delete cascade,
+  started_at  timestamptz not null,
+  ended_at    timestamptz,
+  cause       text
+);
+create index if not exists monitor_outages_monitor on monitor_outages (monitor_id, started_at desc);
+create unique index if not exists monitor_outages_open on monitor_outages (monitor_id) where ended_at is null;
+alter table monitor_outages enable row level security;

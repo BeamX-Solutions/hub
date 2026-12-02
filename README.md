@@ -79,6 +79,18 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
 
 Team members set up two-step sign-in (an authenticator app) the first time they sign in. If the only admin loses their phone and their recovery codes, run `npm run reset-2fa -- them@beamxsolutions.com` with the production `DATABASE_URL` in front.
 
+### Uptime checks (cron-job.org)
+
+Vercel's Hobby plan only runs its own scheduled jobs once a day, so a free [cron-job.org](https://cron-job.org) job calls Hub every 5 minutes instead:
+
+1. Sign up at cron-job.org and choose **Create cronjob**.
+2. URL: `https://hub.beamxsolutions.com/api/cron/uptime`. Schedule: every 5 minutes.
+3. Under **Advanced → Headers**, add the header `Authorization` with the value `Bearer ` followed by your `CRON_SECRET` (the same value as on Vercel).
+4. Save, then use **Test run**. A good response looks like `{"ok":true,"checked":…}`; `401` means the header doesn't match `CRON_SECRET`.
+5. Turn on cron-job.org's own failure notifications, so you hear if the calls stop.
+
+If no check has run for 15 minutes, the Uptime page in Hub shows a warning.
+
 `db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 
 ## Project layout

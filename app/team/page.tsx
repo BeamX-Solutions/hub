@@ -9,18 +9,20 @@ import { taskStatusLabel } from '@/lib/labels';
 import { kindLabel, listRenewals } from '@/lib/renewals';
 import { listRequestsForTeam, requestCounts } from '@/lib/requests';
 import { listTasks } from '@/lib/tasks';
+import { db } from '@/lib/db';
 
 export const metadata = { title: 'Dashboard' };
 
 export default async function TeamDashboard() {
   const me = await staffPage();
-  const [mine, all, newRequests, counts, activity, renewals] = await Promise.all([
+  const [mine, all, newRequests, counts, activity, renewals, down] = await Promise.all([
     listTasks({ assigneeId: me.id, doneDays: 0 }),
     listTasks({ doneDays: 0 }),
     listRequestsForTeam({ statuses: ['new'] }),
     requestCounts(),
     recentActivity(25),
     listRenewals({ withinDays: 30 }),
+    db()<{ id: number; name: string }[]>`select id, name from monitors where status = 'down' and paused_at is null order by lower(name)`,
   ]);
   const today = todayISO();
   const myOpen = mine.filter((t) => t.status !== 'done' && t.status !== 'backlog');
@@ -34,6 +36,14 @@ export default async function TeamDashboard() {
   return (
     <>
       <PageHead title={`${greeting}, ${me.name.split(' ')[0]}`} sub="Here is what needs attention." />
+      {down.length > 0 && (
+        <div className="notice notice--error" role="alert" style={{ marginBottom: 16 }}>
+          <span>
+            {down.length === 1 ? 'A site is down: ' : `${down.length} sites are down: `}
+            {down.map((m, i) => <span key={m.id}>{i > 0 && ', '}<Link href={`/team/uptime/${m.id}`}>{m.name}</Link></span>)}
+          </span>
+        </div>
+      )}
 
       <div className="stats">
         <Link href="/team/requests?view=new" className="card stat stat--blue">

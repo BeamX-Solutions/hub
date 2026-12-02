@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Activity } from './activity';
 import { db } from './db';
+import { uptimeForMonth } from './uptime';
 
 // Monthly client reports. The content is worked out from Hub's data for the month; client_reports holds the
 // team's note and the published flag. Not server actions: callers check the session (and, for clients,
@@ -36,6 +37,7 @@ export type ReportData = {
   invoices: { id: number; number: string; total: string; status: string; issued_on: Date }[];
   owed: number;
   minutes: number | null;
+  uptime: Awaited<ReturnType<typeof uptimeForMonth>>;
 };
 
 export async function reportMeta(clientId: number, month: string): Promise<ReportMeta> {
@@ -51,7 +53,7 @@ export async function reportData(clientId: number, month: string, withTime: bool
   const sql = db();
   const { from, to } = monthBounds(month);
   const day = (col: string) => sql.unsafe(`(${col} at time zone 'Africa/Lagos')::date`);
-  const [work, [{ opened }], completed, stillOpen, renewals, invoices, [{ owed }], minutes] = await Promise.all([
+  const [work, [{ opened }], completed, stillOpen, renewals, invoices, [{ owed }], minutes, uptime] = await Promise.all([
     sql<Activity[]>`
       select a.*, c.name as client_name, u.name as actor_name, u.kind as actor_kind, rq.title as request_title
       from activity a left join clients c on c.id = a.client_id left join users u on u.id = a.actor_id
@@ -78,8 +80,9 @@ export async function reportData(clientId: number, month: string, withTime: bool
     withTime
       ? sql`select coalesce(sum(minutes), 0)::int as n from time_entries where client_id = ${clientId} and worked_on between ${from} and ${to}`.then((r) => r[0].n as number)
       : Promise.resolve(null),
+    uptimeForMonth(clientId, month),
   ]);
-  return { work, opened, completed, stillOpen, renewals, invoices, owed, minutes };
+  return { work, opened, completed, stillOpen, renewals, invoices, owed, minutes, uptime };
 }
 
 export async function saveNote(clientId: number, month: string, note: string | null) {

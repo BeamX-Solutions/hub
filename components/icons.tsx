@@ -49,3 +49,6 @@ export const IconCalendar = () => (
 export const IconReport = () => (
   <svg {...base}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 16v-3M12 16V9M16 16v-5" /></svg>
 );
+export const IconUptime = () => (
+  <svg {...base}><path d="M3 12h4l2.5-6 5 12 2.5-6h4" /></svg>
+);

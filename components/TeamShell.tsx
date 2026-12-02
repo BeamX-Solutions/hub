@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconUptime, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
@@ -17,7 +17,8 @@ export async function TeamShell({ me, children }: { me: Session; children: React
            (select count(*)::int from tasks where assignee_id = ${me.id} and status not in ('done', 'backlog')) as my_tasks,
            (select count(*)::int from renewals where stopped_at is null
               and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
-           exists (select 1 from time_timers where user_id = ${me.id}) as timer_running`;
+           exists (select 1 from time_timers where user_id = ${me.id}) as timer_running,
+           (select count(*)::int from monitors where status = 'down' and paused_at is null) as sites_down`;
   const timeOn = await timeTrackingOn();
   return (
     <div className="shell">
@@ -33,6 +34,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team/invoices"><span className="nav-link__label"><IconInvoice />Invoices</span></NavLink>
           <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>
+          <NavLink href="/team/uptime"><span className="nav-link__label"><IconUptime />Uptime</span>{counts.sites_down > 0 && <span className="nav-link__count nav-link__count--bad" title="Sites down">{counts.sites_down}</span>}</NavLink>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
           {me.isAdmin && (
             <>

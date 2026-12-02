@@ -3,6 +3,7 @@ import { fmtDayYear, fmtMoney } from '@/lib/format';
 import { requestStatusLabel, type RequestStatus } from '@/lib/labels';
 import { kindLabel } from '@/lib/renewals';
 import { monthLabel, type ReportData } from '@/lib/reports';
+import { fmtDuration, fmtPct } from '@/lib/uptime';
 import { PrintButton } from './PrintButton';
 
 const fmtHours = (m: number) => { const h = Math.floor(m / 60), r = m % 60; return [h ? `${h}h` : '', r ? `${r}m` : ''].filter(Boolean).join(' ') || '0h'; };
@@ -59,6 +60,20 @@ export function ReportView({ clientName, month, note, data, linkBase }: {
           </ul>
         )}
       </section>
+
+      {d.uptime.length > 0 && (
+        <section className="report__section">
+          <h3>Your sites</h3>
+          <ul className="report__list">
+            {d.uptime.map((u) => (
+              <li key={u.id}>
+                <span className="report__date">{fmtPct(u.pct)}</span>
+                <span>{u.name} <span className="muted">· {u.pct == null ? 'monitoring started after this month' : u.outages === 0 ? 'no outages' : `${u.outages} outage${u.outages === 1 ? '' : 's'}, ${fmtDuration(u.down_minutes)} in all`}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {d.renewals.length > 0 && (
         <section className="report__section">

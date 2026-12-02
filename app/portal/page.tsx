@@ -8,15 +8,18 @@ import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { kindLabel, listRenewals } from '@/lib/renewals';
 import { listRequestsForClient } from '@/lib/requests';
 import { ExpiryBadge } from '@/components/ExpiryBadge';
+import { UptimeBadge } from '@/components/UptimeBadge';
+import { fmtPct, listMonitors } from '@/lib/uptime';
 
 export const metadata = { title: 'Overview' };
 
 export default async function PortalHome() {
   const me = await clientPage();
-  const [open, activity, renewals] = await Promise.all([
+  const [open, activity, renewals, sites] = await Promise.all([
     listRequestsForClient(me.clientId, OPEN_REQUEST_STATUSES),
     clientActivity(me.clientId, { visibleOnly: true, limit: 12 }),
     listRenewals({ clientId: me.clientId, clientView: true }),
+    listMonitors({ clientId: me.clientId, clientView: true }),
   ]);
   const waiting = open.filter((r) => r.status === 'awaiting_client');
 
@@ -53,6 +56,23 @@ export default async function PortalHome() {
           )}
         </div>
         <div className="stack">
+          {sites.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Your sites</h2></div>
+              <p className="small muted" style={{ margin: 0, padding: '12px 16px 0' }}>We check these every 5 minutes and are alerted straight away if one goes down.</p>
+              <ul className="list site-list">
+                {sites.map((m) => (
+                  <li key={m.id}>
+                    <div className="grow">
+                      <div className="item-title">{m.name}</div>
+                      <div className="meta"><span>{m.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>{m.uptime != null && <span>{fmtPct(m.uptime)} online in the last 30 days</span>}</div>
+                    </div>
+                    <UptimeBadge m={m} client />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="card">
             <div className="card__head"><h2>Recent work</h2><Link href="/portal/activity" className="small">Full work log</Link></div>
             <Timeline items={activity} linkBase="/portal/requests" />

@@ -11,6 +11,8 @@ import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
 import { kindLabel, listRenewals } from '@/lib/renewals';
+import { fmtPct, listMonitors } from '@/lib/uptime';
+import { UptimeBadge } from '@/components/UptimeBadge';
 import { timeTrackingOn } from '@/lib/settings';
 import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
@@ -56,9 +58,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time, timeOn] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }),
   ]);
 
   return (
@@ -170,6 +172,23 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
           )}
+
+          <div className="card">
+            <div className="card__head"><h2>Sites</h2><Link href={`/team/uptime/new?client=${client.id}`} className="small">Monitor a site</Link></div>
+            {sites.length === 0 ? <div className="empty">No sites monitored. Add their website so the team hears when it goes down.</div> : (
+              <ul className="list site-list">
+                {sites.map((m) => (
+                  <li key={m.id}>
+                    <div className="grow">
+                      <Link href={`/team/uptime/${m.id}`} className="item-title">{m.name}</Link>
+                      <div className="meta"><span>{m.url.replace(/^https?:\/\//, '')}</span><span>{fmtPct(m.uptime)} over 30 days</span></div>
+                    </div>
+                    <UptimeBadge m={m} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <div className="card">
             <div className="card__head"><h2>Renewals</h2><Link href={`/team/renewals/new?client=${client.id}`} className="small">Add</Link></div>
