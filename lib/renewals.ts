@@ -126,6 +126,29 @@ export async function remindersSent(id: number): Promise<{ expires_on: Date; sta
 
 export const STAGES = [30, 14, 7, 1] as const;
 
+/**
+ * On the 1st of each month (Lagos), tells the team last month's client reports are ready to review.
+ * Sent once per month: the month is recorded in settings.
+ */
+export async function remindAboutReports(): Promise<boolean> {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+  if (!today.endsWith('-01')) return false;
+  const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 1);
+  const month = d.toISOString().slice(0, 7);
+  const rows = await db()`insert into settings (key, value) values ('reports_reminded', ${month})
+    on conflict (key) do update set value = excluded.value where settings.value <> excluded.value returning key`;
+  if (!rows.length) return false;
+  const label = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await sendMail({
+    to: await staffEmails(),
+    subject: `[BeamX Hub] ${label} client reports are ready to review`,
+    heading: `${label} reports`,
+    lines: ['Each client has a report for last month built from their work log, requests, renewals and invoices.', 'Add a short note to each and publish it, so clients see what you did for them.'],
+    action: { label: 'Open reports', path: `/team/reports?month=${month}` },
+  });
+  return true;
+}
+
 /** The reminder stage for a number of days left: 30, 14, 7 or 1 day(s) before, 0 once expired, null if not due yet. */
 export function stageFor(daysLeft: number): number | null {
   if (daysLeft < 0) return 0;

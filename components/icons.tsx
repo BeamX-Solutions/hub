@@ -46,3 +46,6 @@ export const IconSettings = () => (
 export const IconCalendar = () => (
   <svg {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.01M8 17h2M12 17h2" /></svg>
 );
+export const IconReport = () => (
+  <svg {...base}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 16v-3M12 16V9M16 16v-5" /></svg>
+);

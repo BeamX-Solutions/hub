@@ -14,6 +14,7 @@ export const SETTING_DEFAULTS = {
   bank_name: '',
   bank_account_number: '',
   bank_account_name: '',
+  time_tracking: 'off',          // 'on' shows Time in the sidebar and on tasks and clients
   invoice_prefix: 'INV-',
   invoice_next: '117',
   invoice_terms: 'Due on Receipt',
@@ -25,6 +26,9 @@ export const SETTING_DEFAULTS = {
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
 export type Settings = Record<SettingKey, string>;
+
+/** Whether the optional time-tracking feature is switched on (Settings). */
+export const timeTrackingOn = async () => (await getSettings()).time_tracking === 'on';
 
 export async function getSettings(): Promise<Settings> {
   const rows = await db()<{ key: string; value: string }[]>`select key, value from settings`;

@@ -15,6 +15,7 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
             <NavLink href="/portal" exact className="topnav-link">Overview</NavLink>
             <NavLink href="/portal/requests" className="topnav-link">Requests</NavLink>
             <NavLink href="/portal/activity" className="topnav-link">Work log</NavLink>
+            <NavLink href="/portal/reports" className="topnav-link">Reports</NavLink>
             <NavLink href="/portal/invoices" className="topnav-link">Invoices</NavLink>
             {me.role === 'client_admin' && <NavLink href="/portal/team" className="topnav-link">Your team</NavLink>}
           </nav>

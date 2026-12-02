@@ -1,10 +1,11 @@
 import { Brand } from './Brand';
-import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconPerson, IconRenewals, IconReport, IconRequests, IconSettings, IconTasks, IconTime, IconVault } from './icons';
 import { NavLink } from './NavLink';
 import { ThemeSwitch } from './ThemeSwitch';
 import { Avatar } from './ui';
 import { logout } from '@/app/(auth)/actions';
 import { db } from '@/lib/db';
+import { timeTrackingOn } from '@/lib/settings';
 import type { Session } from '@/lib/auth';
 
 const Count = ({ n, title }: { n: number; title: string }) => (n > 0 ? <span className="nav-link__count" title={title}>{n}</span> : null);
@@ -17,6 +18,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
            (select count(*)::int from renewals where stopped_at is null
               and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
            exists (select 1 from time_timers where user_id = ${me.id}) as timer_running`;
+  const timeOn = await timeTrackingOn();
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -26,7 +28,8 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team/requests"><span className="nav-link__label"><IconRequests />Requests</span><Count n={counts.new_requests} title="New requests" /></NavLink>
           <NavLink href="/team/tasks"><span className="nav-link__label"><IconTasks />Tasks</span><Count n={counts.my_tasks} title="Assigned to you" /></NavLink>
           <NavLink href="/team/calendar"><span className="nav-link__label"><IconCalendar />Calendar</span></NavLink>
-          <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>
+          {timeOn && <NavLink href="/team/time"><span className="nav-link__label"><IconTime />Time</span>{counts.timer_running && <span className="nav-link__live" title="Your timer is running" />}</NavLink>}
+          <NavLink href="/team/reports"><span className="nav-link__label"><IconReport />Reports</span></NavLink>
           <NavLink href="/team/invoices"><span className="nav-link__label"><IconInvoice />Invoices</span></NavLink>
           <NavLink href="/team/clients"><span className="nav-link__label"><IconClients />Clients</span></NavLink>
           <NavLink href="/team/renewals"><span className="nav-link__label"><IconRenewals />Renewals</span><Count n={counts.renewals_due} title="Expired or due within 14 days" /></NavLink>

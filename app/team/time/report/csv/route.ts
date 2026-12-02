@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSession } from '@/lib/auth';
 import { todayISO } from '@/lib/format';
+import { timeTrackingOn } from '@/lib/settings';
 import { listEntries } from '@/lib/time';
 
 // Every time entry in a period as CSV (opens in Excel / Google Sheets). Staff only.
@@ -17,6 +18,7 @@ const cell = (v: unknown) => {
 export async function GET(req: Request) {
   const me = await getSession();
   if (!me || me.kind !== 'staff') return NextResponse.json({ error: 'Unauthorised' }, { status: 401 });
+  if (!(await timeTrackingOn())) return NextResponse.json({ error: 'Time tracking is switched off in Settings.' }, { status: 404 });
   const url = new URL(req.url);
   const today = todayISO();
   const from = isDay(url.searchParams.get('from')) ? url.searchParams.get('from')! : `${today.slice(0, 7)}-01`;

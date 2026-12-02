@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireStaff, type Session } from '@/lib/auth';
 import { getClient, getProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { timeTrackingOn } from '@/lib/settings';
 import { getTask } from '@/lib/tasks';
 import {
   createEntry, deleteEntry, discardTimer, fmtDuration, getEntry, parseDuration, startTimer, stopTimer, updateEntry,
@@ -52,6 +53,7 @@ const mayChange = (me: Session, ownerId: number) => me.id === ownerId || me.isAd
 
 export async function logTime(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
+  if (!(await timeTrackingOn())) return fail('Time tracking is switched off in Settings.');
   const e = await readEntry(form);
   if ('error' in e) return fail(e.error);
   await createEntry(me.id, e);
@@ -61,6 +63,7 @@ export async function logTime(_prev: FormState, form: FormData): Promise<FormSta
 
 export async function saveEntry(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
+  if (!(await timeTrackingOn())) return fail('Time tracking is switched off in Settings.');
   const existing = await getEntry(Number(form.get('id')));
   if (!existing) return fail('That entry no longer exists.');
   if (!mayChange(me, existing.user_id)) return fail('Only the person who logged this, or an admin, can change it.');
@@ -74,6 +77,7 @@ export async function saveEntry(_prev: FormState, form: FormData): Promise<FormS
 
 export async function removeEntry(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
+  if (!(await timeTrackingOn())) return fail('Time tracking is switched off in Settings.');
   const existing = await getEntry(Number(form.get('id')));
   if (!existing) return fail('That entry no longer exists.');
   if (!mayChange(me, existing.user_id)) return fail('Only the person who logged this, or an admin, can delete it.');
@@ -84,6 +88,7 @@ export async function removeEntry(_prev: FormState, form: FormData): Promise<For
 
 export async function timerStart(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
+  if (!(await timeTrackingOn())) return fail('Time tracking is switched off in Settings.');
   const links = await readLinks(form);
   if ('error' in links) return fail(links.error);
   const note = String(form.get('note') ?? '').trim().slice(0, 500) || null;
@@ -96,6 +101,7 @@ export async function timerStart(_prev: FormState, form: FormData): Promise<Form
 
 export async function timerStop(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
+  if (!(await timeTrackingOn())) return fail('Time tracking is switched off in Settings.');
   if (form.get('discard')) {
     await discardTimer(me.id);
     revalidatePath('/team', 'layout');

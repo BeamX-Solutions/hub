@@ -348,3 +348,18 @@ create table if not exists request_attachments (
 );
 create index if not exists request_attachments_request on request_attachments (request_id);
 alter table request_attachments enable row level security;
+
+-- ---- Phase 3: monthly client reports ----
+-- A report's content is worked out from Hub's data for that month; this keeps the team's note and whether it
+-- has been published to the client (only published reports appear in the client's portal).
+create table if not exists client_reports (
+  client_id     int not null references clients(id) on delete cascade,
+  month         text not null check (month ~ '^\d{4}-(0[1-9]|1[0-2])$'),
+  note          text,
+  published_at  timestamptz,
+  published_by  int references users(id) on delete set null,
+  emailed_at    timestamptz,                    -- the client is told once, even if it is unpublished and published again
+  updated_at    timestamptz not null default now(),
+  primary key (client_id, month)
+);
+alter table client_reports enable row level security;

@@ -5,6 +5,7 @@ import { PageHead, TaskStatusBadge } from '@/components/ui';
 import { clientOptions } from '@/lib/clients';
 import { staffPage } from '@/lib/auth';
 import { fmtDateTime, todayISO } from '@/lib/format';
+import { timeTrackingOn } from '@/lib/settings';
 import { getTimer, listEntries, taskMinutes } from '@/lib/time';
 import { TaskTime } from '../../time/parts';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
@@ -19,9 +20,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const id = Number((await params).id);
   const task = Number.isInteger(id) ? await getTask(id) : null;
   if (!task) notFound();
-  const [staff, clients, openRequests, timeEntries, timeTotal, timer] = await Promise.all([
+  const [staff, clients, openRequests, timeEntries, timeTotal, timer, timeOn] = await Promise.all([
     listStaff(), clientOptions(), listRequestsForTeam({ statuses: OPEN_REQUEST_STATUSES }),
-    listEntries({ taskId: id, limit: 20 }), taskMinutes(id), getTimer(me.id),
+    listEntries({ taskId: id, limit: 20 }), taskMinutes(id), getTimer(me.id), timeTrackingOn(),
   ]);
   // Keep the task's current request in the list even if it has since been closed.
   const requests = task.request_id && !openRequests.some((r) => r.id === task.request_id)
@@ -51,9 +52,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
           </ActionForm>
         </div>
       </div>
-      <div style={{ marginTop: 16 }}>
+      {timeOn && <div style={{ marginTop: 16 }}>
         <TaskTime taskId={task.id} entries={timeEntries} total={timeTotal} timer={timer} today={todayISO()} />
-      </div>
+      </div>}
       <div style={{ marginTop: 16, maxWidth: 820 }} className="row row--between">
         {task.request_id ? <Link href={`/team/requests/${task.request_id}`}>Open request #{task.request_id}</Link> : <span />}
         <QuickForm action={deleteTaskAction}>

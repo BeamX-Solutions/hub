@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { safeEqual } from '@/lib/session';
-import { sendDueReminders } from '@/lib/renewals';
+import { remindAboutReports, sendDueReminders } from '@/lib/renewals';
 
 // Daily renewal reminders. Vercel Cron calls this (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
 // Without CRON_SECRET set, it refuses every call, so nobody else can trigger emails.
@@ -14,7 +14,8 @@ export async function GET(req: Request) {
   }
   try {
     const result = await sendDueReminders();
-    return NextResponse.json({ ok: true, ...result });
+    const reportsReminder = await remindAboutReports();
+    return NextResponse.json({ ok: true, ...result, reportsReminder });
   } catch (e) {
     console.error('renewal reminders failed', e);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });

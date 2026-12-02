@@ -11,6 +11,7 @@ import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
 import { kindLabel, listRenewals } from '@/lib/renewals';
+import { timeTrackingOn } from '@/lib/settings';
 import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
@@ -55,9 +56,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(),
   ]);
 
   return (
@@ -160,6 +161,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </div>
           </div>
 
+          {timeOn && (
           <div className="card">
             <div className="card__head"><h2>Time this month</h2><Link href={`/team/time/report?client=${client.id}&from=${monthStart}`} className="small">Report</Link></div>
             <div className="card__body row" style={{ gap: 28 }}>
@@ -167,6 +169,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <div><div className="small muted">Billable</div><div className="stat__value" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtDuration(time.billable)}</div></div>
             </div>
           </div>
+          )}
 
           <div className="card">
             <div className="card__head"><h2>Renewals</h2><Link href={`/team/renewals/new?client=${client.id}`} className="small">Add</Link></div>

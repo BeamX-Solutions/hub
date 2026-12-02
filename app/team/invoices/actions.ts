@@ -132,9 +132,11 @@ export async function saveSettingsAction(_prev: FormState, form: FormData): Prom
     if (v == null) continue;
     values[key] = String(v).trim().slice(0, 3000);
   }
+  // Checkboxes send nothing when unticked, so the form marks that the switch was on the page.
+  if (form.has('has_time_tracking')) values.time_tracking = form.get('time_tracking') === 'on' ? 'on' : 'off';
   if (values.invoice_next !== undefined && !/^\d{1,9}$/.test(values.invoice_next)) return fail('The next invoice number must be a whole number, e.g. 117.');
   if (values.invoice_prefix !== undefined && !/^[\w\-/]{0,12}$/.test(values.invoice_prefix)) return fail('Keep the prefix short, e.g. INV-.');
   await saveSettings(values);
-  revalidatePath('/team/settings');
-  return success('Settings saved. New invoices will use them.');
+  revalidatePath('/team', 'layout');
+  return success('Settings saved.');
 }

@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   );
   return (
     <div className="narrow-form">
-      <PageHead title="Settings" sub="What is printed on invoices. Admins only." />
+      <PageHead title="Settings" sub="What is printed on invoices, and optional features. Admins only." />
       <ActionForm action={saveSettingsAction} reset={false} className="form">
         <div className="card">
           <div className="card__head"><h2>Business details</h2></div>
@@ -45,6 +45,17 @@ export default async function SettingsPage() {
             </div>
             {area('invoice_notes', 'Default notes', 3)}
             {area('invoice_conditions', 'Default terms and conditions', 3)}
+          </div>
+        </div>
+        <div className="card">
+          <div className="card__head"><h2>Features</h2></div>
+          <div className="card__body stack">
+            <input type="hidden" name="has_time_tracking" value="1" />
+            <label className="check"><input type="checkbox" name="time_tracking" defaultChecked={s.time_tracking === 'on'} /> Time tracking</label>
+            <p className="small muted" style={{ margin: 0 }}>
+              Log hours on tasks with a timer, see weekly totals and a report by client. Off by default, since BeamX bills fixed prices.
+              Turning it off hides it everywhere; anything already logged is kept.
+            </p>
           </div>
         </div>
         <div><SubmitButton pending="Saving…">Save settings</SubmitButton></div>
