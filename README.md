@@ -61,8 +61,9 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    - `DATABASE_URL`: the Supabase **session** pooler string (port 5432). Set it for Production only, so preview deployments of other branches can't reach the live database.
    - `SITE_URL`: `https://hub.beamxsolutions.com`
    - `SESSION_SECRET`: a new long random value (`openssl rand -base64 48`). Don't reuse your local one.
-   - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets. Keep a copy somewhere safe and never change it: without it, every team member has to set up 2FA again.
+   - `ENCRYPTION_KEY`: 32 random bytes, base64 (`openssl rand -base64 32`). It encrypts 2FA secrets and the Vault. Keep a copy somewhere safe and never change it: without it, every Vault entry is lost and every team member has to set up 2FA again.
    - `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `Hub <hub@beamxsolutions.com>`)
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: for files attached to requests. Copy them from Supabase (Project Settings → API Keys; use the legacy `service_role` key). Hub creates its private `hub-attachments` bucket on the first upload. Without them, uploads on Vercel are refused.
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
    - optional `INBOUND_EMAIL_DOMAIN` and `RESEND_WEBHOOK_SECRET`: let clients reply to request emails (see "Email replies" below)
    - `CRON_SECRET`: a long random value (`openssl rand -base64 32`). Vercel sends it with the daily renewal-reminder job (`vercel.json`, 08:00 Lagos time); without it the job refuses to run.
@@ -145,7 +146,10 @@ scripts/           db-setup, local-db, create-admin, reset-2fa
 middleware.ts      first gate: staff → /team, clients → /portal, everyone else → /login
 ```
 
-## Next phases
+## Beyond Phase 1
 
-- **Phase 2:** two-step sign-in for staff (done), credentials vault (AES-256-GCM, staff only, reveal audit log), calendar view, renewals tracker (domains, SSL, hosting) with reminders, time tracking, invoices.
-- **Phase 3:** uptime monitoring, monthly client reports, internal wiki/SOPs, file attachments on requests.
+- **Phase 2:** two-step sign-in for staff, credentials Vault (AES-256-GCM, staff only, every reveal logged), renewals tracker with reminders, invoices with PDFs, team calendar, time tracking (off by default).
+- **Phase 3:** file attachments on requests, monthly client reports, uptime monitoring, internal wiki.
+- **Since then:** sign-in throttling, end-to-end tests and CI, nightly encrypted backups, error tracking, recurring tasks, maintenance plans with recurring invoices, "View as client", search, reply-time tracking and replying by email.
+
+Going live for the first time: follow [GO-LIVE.md](GO-LIVE.md).
