@@ -130,6 +130,10 @@ Clients can answer request emails (a team reply, a status change, a request logg
 
 Leave both variables unset to keep replies in Hub only. Emails then go out exactly as before.
 
+### Status pages
+
+Clients see their sites at **Status** in the portal: online or not right now, a bar for each of the last 90 days, and recent problems. Only sites set to show in the client's portal appear, and paused sites are hidden. A client can also have a **public status page** to share with their own customers, at `/status/<random link>`. It's off until staff turn it on from the client's page in Hub, or the client admin turns it on from their Status page. It shows site names and up/down history only, never addresses or error details. **New link** replaces the link, and the old one stops working. Archived clients' public pages are switched off.
+
 `db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 
 ## Project layout
@@ -137,7 +141,8 @@ Leave both variables unset to keep replies in Hub only. Emails then go out exact
 ```
 app/(auth)/        login, set-password (invite + reset), forgot-password, shared auth actions
 app/team/          the BeamX side: dashboard, requests, tasks, clients, team members
-app/portal/        the client side: overview, requests, work log, client admin's team page
+app/portal/        the client side: overview, requests, work log, status, client admin's team page
+app/status/        public status pages (no sign-in; off unless turned on per client)
 app/account/       change password (both sides)
 lib/               database access, sessions/auth, email, validation; one file per area
 components/        layouts (TeamShell, PortalShell), forms, badges, thread, timeline
@@ -150,6 +155,6 @@ middleware.ts      first gate: staff → /team, clients → /portal, everyone el
 
 - **Phase 2:** two-step sign-in for staff, credentials Vault (AES-256-GCM, staff only, every reveal logged), renewals tracker with reminders, invoices with PDFs, team calendar, time tracking (off by default).
 - **Phase 3:** file attachments on requests, monthly client reports, uptime monitoring, internal wiki.
-- **Since then:** sign-in throttling, end-to-end tests and CI, nightly encrypted backups, error tracking, recurring tasks, maintenance plans with recurring invoices, "View as client", search, reply-time tracking and replying by email.
+- **Since then:** sign-in throttling, end-to-end tests and CI, nightly encrypted backups, error tracking, recurring tasks, maintenance plans with recurring invoices, "View as client", search, reply-time tracking, replying by email and client status pages.
 
 Going live for the first time: follow [GO-LIVE.md](GO-LIVE.md).

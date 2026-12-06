@@ -570,3 +570,9 @@ create table if not exists inbound_emails (
 );
 create index if not exists inbound_emails_recent on inbound_emails (received_at desc);
 alter table inbound_emails enable row level security;
+
+-- ---- Status pages ----
+-- A client's public status page lives at /status/<status_token>. Null means it is off (the default); a new token
+-- makes the old link stop working.
+alter table clients add column if not exists status_token text;
+create unique index if not exists clients_status_token on clients (status_token) where status_token is not null;

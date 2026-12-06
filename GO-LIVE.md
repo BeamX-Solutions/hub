@@ -57,13 +57,14 @@ A one-time checklist for putting Hub on `hub.beamxsolutions.com` and bringing th
 - [ ] "View as client" from the client page shows what they see, with its forms disabled.
 - [ ] Try forgot-password.
 - [ ] Add a test uptime check and watch it go green within 5 minutes.
+- [ ] Open the test client's **Status** page in "View as client". Turn on its public status page from the client's page, open the link in a private window, then turn it off.
 - [ ] Create a draft invoice for the test client and check the PDF. Delete the draft, then set **Next number** back in Settings so the first real invoice gets the right number.
 - [ ] Admin → Errors is empty.
 - [ ] Archive the test client.
 
 ## 7. The team
 
-- [ ] Invite each staff member. Each sets a password and 2FA on first sign-in.
+- [ ] Invite each staff member. Each sets a password and 2FA on first sign-in. On their phone, mark `hub@beamxsolutions.com` as a VIP or important sender, so downtime emails notify even when other email is silenced.
 - [ ] Move logins into the **Vault** (not the wiki, not chat). Remove the old copies once they're in.
 - [ ] Run `npm run seed-wiki -- you@beamxsolutions.com` with the production `DATABASE_URL` in front (it skips pages that already exist), then fill the pages in.
 - [ ] Use Hub internally for a week: the task board, recurring tasks, the calendar.
@@ -76,6 +77,7 @@ For each client:
 - [ ] Projects (URL, hosting, repo).
 - [ ] Renewals: domains, SSL, hosting, with their real expiry dates.
 - [ ] Uptime checks for each live site.
+- [ ] Public status page, if the client wants one to share (off by default).
 - [ ] Maintenance plan (recurring invoice) if they're on one. Check the next invoice date before saving.
 
 ## 9. Clients

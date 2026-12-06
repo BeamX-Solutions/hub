@@ -7,6 +7,7 @@ import { endPreview, requireStaff, startPreview } from '@/lib/auth';
 import { createClient, createProject, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { getRequest } from '@/lib/requests';
+import { setPublicStatus } from '@/lib/status';
 import { firstError, v } from '@/lib/validation';
 
 const clientSchema = z.object({
@@ -38,6 +39,18 @@ export async function updateClientAction(_prev: FormState, form: FormData): Prom
   return success(parsed.data.status === 'archived' && client.status !== 'archived'
     ? 'Saved. This client is archived, so their users can no longer sign in.'
     : 'Saved.');
+}
+
+/** Turns a client's public status page on (with a new link) or off. */
+export async function setClientPublicStatus(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const client = await getClient(Number(form.get('clientId')));
+  if (!client) return fail('That client no longer exists.');
+  const on = form.get('op') === 'on';
+  await setPublicStatus(client.id, on);
+  revalidatePath(`/team/clients/${client.id}`);
+  revalidatePath('/portal/status');
+  return success(on ? 'Public status page is on. Share the link with the client.' : 'Public status page is off. The old link no longer works.');
 }
 
 const projectSchema = z.object({

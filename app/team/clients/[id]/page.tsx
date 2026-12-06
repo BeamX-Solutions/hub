@@ -12,6 +12,9 @@ import { listRequestsForTeam } from '@/lib/requests';
 import { listClientUsers } from '@/lib/users';
 import { kindLabel, listRenewals } from '@/lib/renewals';
 import { fmtPct, listMonitors } from '@/lib/uptime';
+import { statusToken } from '@/lib/status';
+import { siteUrl } from '@/lib/config';
+import { PublicStatusLink } from '@/components/PublicStatusLink';
 import { listPages } from '@/lib/wiki';
 import { listPlans, perLabel } from '@/lib/plans';
 import { fmtMoney } from '@/lib/format';
@@ -21,7 +24,7 @@ import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
-import { createProjectAction, logWork, updateClientAction, updateProjectAction, viewAsClient } from '../actions';
+import { createProjectAction, logWork, setClientPublicStatus, updateClientAction, updateProjectAction, viewAsClient } from '../actions';
 import { ClientFields } from '../ClientFields';
 
 function ProjectFields({ p }: { p?: Project }) {
@@ -61,9 +64,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id),
   ]);
 
   return (
@@ -196,6 +199,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </ul>
             )}
           </div>
+
+          {sites.some((m) => m.visible_to_client) && (
+            <div className="card">
+              <div className="card__head"><h2>Public status page</h2></div>
+              <div className="card__body">
+                <PublicStatusLink url={token ? `${siteUrl}/status/${token}` : null} action={setClientPublicStatus} clientId={client.id} audience="team" />
+              </div>
+            </div>
+          )}
 
           <div className="card">
             <div className="card__head"><h2>Plans</h2><Link href={`/team/invoices/plans/new?client=${client.id}`} className="small">New plan</Link></div>

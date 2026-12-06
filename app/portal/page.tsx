@@ -70,7 +70,7 @@ export default async function PortalHome() {
           ))}
           {sites.length > 0 && (
             <div className="card">
-              <div className="card__head"><h2>Your sites</h2></div>
+              <div className="card__head"><h2>Your sites</h2><Link href="/portal/status" className="small">Status page</Link></div>
               <p className="small muted" style={{ margin: 0, padding: '12px 16px 0' }}>We check these every 5 minutes and are alerted straight away if one goes down.</p>
               <ul className="list site-list">
                 {sites.map((m) => (

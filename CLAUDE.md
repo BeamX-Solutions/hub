@@ -41,5 +41,7 @@ How to run and deploy: see README.md.
 
 - **Quick wins + email replies (done, 2026-12-02):** staff "View as client" (signed `hub_view_as` cookie; `clientPage()` returns a `preview` session, server actions still need a real client, the portal shell disables its forms), one search across the team side (`lib/search.ts`, `/team/search`, sidebar box), requests waiting on the team flagged after Settings → "reply within" hours (computed in `lib/requests.ts`; only a public staff comment counts as a reply), and clients replying by email (`lib/replies.ts`, `/api/inbound-email`; per-recipient signed Reply-To addresses, Resend receiving + signed webhook, off unless `INBOUND_EMAIL_DOMAIN` and `RESEND_WEBHOOK_SECRET` are set). Wiki `- [ ]` steps render as numbered lists (no checkboxes).
 
+- **Status pages (done, 2026-12-06):** client Status page in the portal and optional public page per client (`lib/status.ts`, `/status/[token]`; `clients.status_token`, null = off; names and up/down history only, never addresses or errors). Downtime alerts stay email-only (SMS/WhatsApp through Termii was built and dropped as not worth the cost). Online payments (Paystack) are on hold.
+
 ## Naming
 - Don't use the name "Beacon": it is an existing BeamX tool being integrated with BeamX GDI.

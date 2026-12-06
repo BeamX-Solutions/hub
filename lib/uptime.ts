@@ -3,7 +3,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { db } from './db';
 import { sendMail } from './email';
-import { fmtDateTime, fmtDayYear } from './format';
+import { fmtDateTime, fmtDayYear, todayISO } from './format';
 import { staffEmails } from './notify';
 
 // Uptime monitoring. An external scheduler (cron-job.org on Vercel Hobby) calls /api/cron/uptime every 5 minutes,
@@ -115,6 +115,48 @@ export async function uptimeForMonth(clientId: number, month: string) {
     order by lower(name)`;
   const up = await uptimeFor(sites.map((s) => s.id), w);
   return sites.map((s) => ({ ...s, ...(up.get(s.id) ?? { pct: null, outages: 0, down_minutes: 0 }) }));
+}
+
+// ---- status pages (lib/status.ts): uptime per day and recent outages, for sites a client can see
+
+export type DayBar = { day: string; pct: number | null; down_seconds: number; down_minutes: number };
+
+/** Uptime for each of the last `days` days in Lagos (today last). pct is null for days before the site was added. */
+export async function dailyUptime(ids: number[], days = 90): Promise<Map<number, DayBar[]>> {
+  if (ids.length === 0) return new Map();
+  const t0 = Date.parse(`${todayISO()}T00:00:00Z`);
+  const list = Array.from({ length: days }, (_, i) => new Date(t0 - (days - 1 - i) * 864e5).toISOString().slice(0, 10));
+  const rows = await db()<{ monitor_id: number; i: number; window_s: number; down_s: number; checked: boolean }[]>`
+    select m.id as monitor_id, d.i::int as i,
+      greatest(extract(epoch from (least(d.f + interval '1 day', now()) - greatest(d.f, m.created_at))), 0)::float as window_s,
+      coalesce((select sum(extract(epoch from (least(coalesce(x.ended_at, now()), d.f + interval '1 day') - greatest(x.started_at, d.f))))
+        from monitor_outages x
+        where x.monitor_id = m.id and x.started_at < d.f + interval '1 day' and coalesce(x.ended_at, now()) > d.f), 0)::float as down_s,
+      m.last_checked_at is not null as checked
+    from monitors m cross join unnest(${list.map((d) => `${d}T00:00:00+01:00`)}::timestamptz[]) with ordinality as d(f, i)
+    where m.id = any(${ids}::int[])
+    order by m.id, d.i`;
+  const out = new Map<number, DayBar[]>();
+  for (const r of rows) {
+    const bars = out.get(r.monitor_id) ?? [];
+    bars.push({
+      day: list[r.i - 1],
+      pct: r.checked && r.window_s > 0 ? Math.max(0, Math.min(100, 100 * (1 - r.down_s / r.window_s))) : null,
+      down_seconds: r.down_s,
+      down_minutes: Math.round(r.down_s / 60),
+    });
+    out.set(r.monitor_id, bars);
+  }
+  return out;
+}
+
+/** The latest outages of these sites within the last `days` days, newest first. */
+export async function recentOutages(ids: number[], days = 90, limit = 10) {
+  if (ids.length === 0) return [];
+  return db()<{ id: number; monitor_id: number; started_at: Date; ended_at: Date | null }[]>`
+    select id, monitor_id, started_at, ended_at from monitor_outages
+    where monitor_id = any(${ids}::int[]) and coalesce(ended_at, now()) > now() - make_interval(days => ${days})
+    order by started_at desc limit ${limit}`;
 }
 
 // ---- writes

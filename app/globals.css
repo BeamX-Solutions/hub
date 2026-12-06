@@ -776,6 +776,28 @@ section:first-child > .time-day { border-top: 0; }
 .checks-strip span.is-bad { background: var(--danger); opacity: 1; height: 100% !important; }
 .checks-strip__legend { display: flex; justify-content: space-between; padding: 6px 16px 14px; }
 .site-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ---- Status pages (portal and public) ---- */
+.status-banner { display: flex; align-items: center; gap: 4px; padding: 14px 16px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+.status-banner--ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.status-banner--bad { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.status-sites li { display: block; }
+.uptime-bars { display: flex; gap: 2px; height: 30px; margin-top: 12px; }
+.uptime-bars span { flex: 1; min-width: 2px; border-radius: 2px; background: var(--ok); opacity: 0.85; }
+.uptime-bars span.is-minor { background: var(--warn); opacity: 1; }
+.uptime-bars span.is-bad { background: var(--danger); opacity: 1; }
+.uptime-bars span.is-none { background: var(--border); opacity: 1; }
+.uptime-bars__legend { display: flex; justify-content: space-between; padding-top: 6px; }
+.narrow-only { display: none; }
+@media (max-width: 780px) {
+  .uptime-bars span:nth-child(-n+60) { display: none; }
+  .narrow-only { display: inline; }
+  .wide-only { display: none; }
+}
+.status-public { max-width: 820px; margin: 0 auto; padding: 32px 20px 60px; }
+.status-public__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.status-public__head h1 { margin: 0; font-size: 22px; }
+.status-public__foot { margin-top: 24px; text-align: center; }
 .nav-link__count--bad { background: var(--danger); color: #fff; }
 
 /* ---- Wiki ---- */
