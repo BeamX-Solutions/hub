@@ -34,29 +34,38 @@ export default async function PortalHome() {
 
       {waiting.length > 0 && (
         <div className="notice notice--info" style={{ marginBottom: 16 }}>
-          We need your input on {waiting.length === 1 ? 'a request' : `${waiting.length} requests`}:{' '}
-          {waiting.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link href={`/portal/requests/${r.id}`}>{r.title}</Link></span>)}
+          <span className="notice__text">
+            We need your input on {waiting.length === 1 ? 'a request' : `${waiting.length} requests`}:{' '}
+            {waiting.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link href={`/portal/requests/${r.id}`}>{r.title}</Link></span>)}
+          </span>
         </div>
       )}
 
+      {/* Requests and recent work on the left (the long, changing parts); plan, sites and renewals on the right. */}
       <div className="grid2">
-        <div className="card">
-          <div className="card__head"><h2>Open requests</h2><Link href="/portal/requests" className="small">All requests</Link></div>
-          {open.length === 0 ? (
-            <Empty>Nothing open right now. Need something done? <Link href="/portal/requests/new">Send us a request</Link>.</Empty>
-          ) : (
-            <ul className="list">
-              {open.map((r) => (
-                <li key={r.id} className={`row row--between ${r.status === 'awaiting_client' ? 'row--attention' : ''}`}>
-                  <div className="grow">
-                    <Link href={`/portal/requests/${r.id}`} className="item-title">{r.title}</Link>
-                  </div>
-                  <RequestStatusBadge status={r.status} />
-                  <span className="small faint nowrap" style={{ minWidth: 84, textAlign: 'right' }}>{timeAgo(r.updated_at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <div className="stack">
+          <div className="card">
+            <div className="card__head"><h2>Open requests</h2><Link href="/portal/requests" className="small">All requests</Link></div>
+            {open.length === 0 ? (
+              <Empty>Nothing open right now. Need something done? <Link href="/portal/requests/new">Send us a request</Link>.</Empty>
+            ) : (
+              <ul className="list">
+                {open.map((r) => (
+                  <li key={r.id} className={`row row--between ${r.status === 'awaiting_client' ? 'row--attention' : ''}`}>
+                    <div className="grow">
+                      <Link href={`/portal/requests/${r.id}`} className="item-title">{r.title}</Link>
+                    </div>
+                    <RequestStatusBadge status={r.status} />
+                    <span className="small faint nowrap" style={{ minWidth: 84, textAlign: 'right' }}>{timeAgo(r.updated_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="card">
+            <div className="card__head"><h2>Recent work</h2><Link href="/portal/activity" className="small">Full work log</Link></div>
+            <Timeline items={activity} linkBase="/portal/requests" />
+          </div>
         </div>
         <div className="stack">
           {plans.map((p) => (
@@ -77,7 +86,8 @@ export default async function PortalHome() {
                   <li key={m.id}>
                     <div className="grow">
                       <div className="item-title">{m.name}</div>
-                      <div className="meta"><span>{m.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>{m.uptime != null && <span>{fmtPct(m.uptime)} online in the last 30 days</span>}</div>
+                      <div className="meta"><span>{m.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span></div>
+                      {m.uptime != null && <div className="meta">{fmtPct(m.uptime)} online in the last 30 days</div>}
                     </div>
                     <UptimeBadge m={m} client />
                   </li>
@@ -85,10 +95,6 @@ export default async function PortalHome() {
               </ul>
             </div>
           )}
-          <div className="card">
-            <div className="card__head"><h2>Recent work</h2><Link href="/portal/activity" className="small">Full work log</Link></div>
-            <Timeline items={activity} linkBase="/portal/requests" />
-          </div>
           {renewals.length > 0 && (
             <div className="card">
               <div className="card__head"><h2>Domains &amp; renewals</h2></div>
@@ -98,7 +104,8 @@ export default async function PortalHome() {
                   <li key={r.id} className="row row--between">
                     <div className="grow">
                       <div className="item-title">{r.name}</div>
-                      <div className="meta"><span>{kindLabel[r.kind]}</span>{r.auto_renew && <span>Renews automatically</span>}</div>
+                      <div className="meta"><span>{kindLabel[r.kind]}</span></div>
+                      {r.auto_renew && <div className="meta">Renews automatically</div>}
                     </div>
                     <ExpiryBadge r={r} />
                   </li>

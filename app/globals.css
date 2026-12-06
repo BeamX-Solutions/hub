@@ -199,6 +199,9 @@ a.item-title:hover { color: var(--accent); }
 }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.8; }
 .badge--plain::before { display: none; }
+/* A badge with its own live dot (uptime: pulses when down) shows that one instead of the plain dot. */
+.badge:has(> .dot)::before { display: none; }
+.badge > .dot { margin-right: 0; }
 .badge--blue { background: var(--accent-soft); color: var(--accent); }
 .badge--green { background: var(--ok-soft); color: var(--ok); }
 .badge--amber { background: var(--warn-soft); color: var(--warn); }
@@ -734,7 +737,13 @@ section:first-child > .time-day { border-top: 0; }
 .msg__file:hover { text-decoration: none; border-color: var(--border-strong); }
 .msg__file-ext { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 2px 5px; }
 .msg__file-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
-.file-field input[type='file'] { font: inherit; font-size: 13px; color: var(--muted); }
+.file-field input[type='file'] { font: inherit; font-size: 13px; color: var(--muted); max-width: 100%; }
+/* The browser's own "Choose files" button, styled like a ghost button. */
+.file-field input[type='file']::file-selector-button {
+  font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 12px; margin-right: 10px; cursor: pointer;
+}
+.file-field input[type='file']::file-selector-button:hover { background: var(--surface-2); }
 .file-field--compact { display: grid; gap: 4px; }
 .file-field .hint { font-size: 12px; color: var(--faint); }
 

@@ -25,7 +25,6 @@ export default async function NewPortalRequest() {
             <div className="field">
               <label htmlFor="body">Details</label>
               <textarea id="body" name="body" rows={7} placeholder="Include links, the exact text to use, deadlines, and anything else that helps." />
-              <span className="hint">Need to send files? Share a Google Drive or Dropbox link here for now.</span>
             </div>
               <FileField />
             <div className="fields2">
