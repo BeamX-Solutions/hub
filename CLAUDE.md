@@ -11,7 +11,7 @@ How to run and deploy: see README.md.
 ## Repo and deploy
 - The product was first called Relay and renamed **Hub** on 2026-12-01. The local folder may still be called `relay`; the app itself should say Hub everywhere.
 - GitHub: `BeamX-Solutions/hub` (private; renamed from `relay`, which GitHub redirects). The remote is named `beamx`, the branch is `main`.
-- Hosting: the user deploys to Vercel themselves, with a separate Supabase project. Don't assume it is live.
+- Hosting: live at `https://hub.beamxsolutions.com` since 2026-12-06 (Vercel, separate Supabase project). Vercel deploys every push to `main`, so a push is a release. A change to `db/schema.sql` must be applied to production (`npm run db:setup` with the production `DATABASE_URL`, which the user runs) before or right after pushing it, or the pages that use it break. Say so whenever a commit touches the schema.
 - Commit or push only when asked.
 
 ## Stack and conventions
