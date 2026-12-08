@@ -3,11 +3,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
-import { endPreview, requireStaff, startPreview } from '@/lib/auth';
-import { createClient, createProject, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
+import { endPreview, requireAdmin, requireStaff, startPreview } from '@/lib/auth';
+import { createClient, createProject, deleteClient, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { readLogo, removeLogo, setLogo } from '@/lib/logos';
 import { getRequest } from '@/lib/requests';
 import { setPublicStatus } from '@/lib/status';
+import { removeObjects } from '@/lib/storage';
 import { firstError, v } from '@/lib/validation';
 
 const clientSchema = z.object({
@@ -23,8 +25,13 @@ export async function createClientAction(_prev: FormState, form: FormData): Prom
   const me = await requireStaff();
   const parsed = clientSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
+  const logo = await readLogo(form);
+  if (logo && 'error' in logo) return fail(logo.error);
   const id = await createClient(parsed.data);
   await logActivity({ clientId: id, actorId: me.id, kind: 'client_created', summary: `${parsed.data.name} added to Hub` });
+  if (logo) {
+    try { await setLogo(id, logo); } catch (e) { console.error('logo upload failed', e); redirect(`/team/clients/${id}/edit?logo=failed`); }
+  }
   redirect(`/team/clients/${id}`);
 }
 
@@ -34,11 +41,38 @@ export async function updateClientAction(_prev: FormState, form: FormData): Prom
   if (!client) return fail('That client no longer exists.');
   const parsed = clientSchema.extend({ status: z.enum(['active', 'paused', 'archived']) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
+  const logo = await readLogo(form);
+  if (logo && 'error' in logo) return fail(logo.error);
   await updateClient(client.id, parsed.data);
-  revalidatePath(`/team/clients/${client.id}`);
-  return success(parsed.data.status === 'archived' && client.status !== 'archived'
+  let logoNote = '';
+  if (logo) {
+    try { await setLogo(client.id, logo); } catch (e) { console.error('logo upload failed', e); logoNote = ' The logo could not be uploaded, so try it again.'; }
+  } else if (form.get('removeLogo') === 'on') {
+    await removeLogo(client.id);
+  }
+  revalidatePath(`/team/clients/${client.id}`, 'layout');
+  revalidatePath('/team/clients');
+  return logoNote ? fail(`Details saved.${logoNote}`) : success(parsed.data.status === 'archived' && client.status !== 'archived'
     ? 'Saved. This client is archived, so their users can no longer sign in.'
     : 'Saved.');
+}
+
+/**
+ * Deletes a client for good. Admins only, only once the client is archived, and only after typing its name.
+ * Refused while it has sent, paid or void invoices (lib/clients.ts deleteClient).
+ */
+export async function deleteClientAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireAdmin();
+  const client = await getClient(Number(form.get('id')));
+  if (!client) return fail('That client no longer exists.');
+  if (client.status !== 'archived') return fail('Archive the client first (Status → Archived, then Save). Then you can delete it.');
+  if (String(form.get('confirm') ?? '').trim() !== client.name) return fail(`Type the client's name exactly as shown (${client.name}) to confirm.`);
+  const result = await deleteClient(client.id);
+  if ('error' in result) return fail(result.error);
+  await removeObjects(result.files).catch((e) => console.error('files of a deleted client not removed', e));
+  await logActivity({ clientId: null, actorId: me.id, kind: 'client_deleted', summary: `${client.name} deleted from Hub` });
+  revalidatePath('/team/clients');
+  redirect('/team/clients?deleted=1');
 }
 
 /** Turns a client's public status page on (with a new link) or off. */

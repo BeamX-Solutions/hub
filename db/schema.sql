@@ -576,3 +576,8 @@ alter table inbound_emails enable row level security;
 -- makes the old link stop working.
 alter table clients add column if not exists status_token text;
 create unique index if not exists clients_status_token on clients (status_token) where status_token is not null;
+
+-- ---- Client logos ----
+-- Storage path of the client's logo (PNG, JPG or WebP) in the private hub-attachments bucket, served by /logos/<id>
+-- to staff and to that client's own users. Null = no logo; the UI shows the client's initials instead.
+alter table clients add column if not exists logo_path text;

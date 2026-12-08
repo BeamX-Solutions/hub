@@ -10,6 +10,7 @@ export type Client = {
   website: string | null;
   notes: string | null;
   status: 'active' | 'paused' | 'archived';
+  logo_path: string | null;
   created_at: Date;
 };
 export type ClientSummary = Client & { open_requests: number; open_tasks: number; projects: number; users: number };
@@ -62,6 +63,43 @@ export async function updateClient(id: number, c: ClientFields & { status: Clien
     update clients set name = ${c.name}, contact_name = ${c.contact_name}, contact_email = ${c.contact_email},
       phone = ${c.phone}, website = ${c.website}, notes = ${c.notes}, status = ${c.status}
     where id = ${id}`;
+}
+
+/** What deleting a client would remove, for the confirmation on its edit page. */
+export async function clientFootprint(id: number) {
+  const [row] = await db()<{ projects: number; requests: number; tasks: number; users: number; credentials: number; renewals: number; monitors: number; plans: number; drafts: number; kept_invoices: number; wiki: number }[]>`
+    select
+      (select count(*)::int from projects where client_id = ${id}) as projects,
+      (select count(*)::int from requests where client_id = ${id}) as requests,
+      (select count(*)::int from tasks where client_id = ${id}) as tasks,
+      (select count(*)::int from users where client_id = ${id}) as users,
+      (select count(*)::int from credentials where client_id = ${id}) as credentials,
+      (select count(*)::int from renewals where client_id = ${id}) as renewals,
+      (select count(*)::int from monitors where client_id = ${id}) as monitors,
+      (select count(*)::int from invoice_plans where client_id = ${id}) as plans,
+      (select count(*)::int from invoices where client_id = ${id} and status = 'draft') as drafts,
+      (select count(*)::int from invoices where client_id = ${id} and status <> 'draft') as kept_invoices,
+      (select count(*)::int from wiki_pages where client_id = ${id}) as wiki`;
+  return row;
+}
+
+/**
+ * Deletes a client and everything that hangs off it (projects, requests, tasks, portal users, Vault logins, renewals,
+ * sites, plans, draft invoices). Refused while it has sent, paid or void invoices: those are kept for the books.
+ * Wiki pages about the client are kept, unlinked. Returns the stored files to remove afterwards.
+ */
+export async function deleteClient(id: number): Promise<{ error: string } | { files: string[] }> {
+  return db().begin(async (sql) => {
+    const [c] = await sql`select logo_path from clients where id = ${id} for update`;
+    if (!c) return { error: 'That client no longer exists.' };
+    const [inv] = await sql`select count(*)::int as n from invoices where client_id = ${id} and status <> 'draft'`;
+    if (inv.n > 0) return { error: `This client has ${inv.n} sent, paid or void invoice${inv.n === 1 ? '' : 's'}, which are kept for the books. Keep the client archived instead.` };
+    const files = await sql<{ storage_path: string }[]>`
+      select a.storage_path from request_attachments a join requests r on r.id = a.request_id where r.client_id = ${id}`;
+    await sql`delete from invoices where client_id = ${id} and status = 'draft'`;
+    await sql`delete from clients where id = ${id}`;
+    return { files: [...files.map((f) => f.storage_path), ...(c.logo_path ? [c.logo_path as string] : [])] };
+  });
 }
 
 export async function listProjects(clientId: number, includeArchived = true): Promise<Project[]> {

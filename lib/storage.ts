@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 // Where uploaded files are kept.
@@ -67,6 +67,34 @@ export async function signedUrl(objectPath: string, downloadAs?: string): Promis
   const url = new URL(`${s.url}/storage/v1${signedURL}`);
   if (downloadAs) url.searchParams.set('download', downloadAs);
   return url.toString();
+}
+
+/** Reads a stored file's bytes, from Supabase or the local folder. */
+export async function getObject(objectPath: string): Promise<Buffer> {
+  const s = supabase();
+  if (!s) return readLocal(objectPath);
+  const r = await fetch(`${s.url}/storage/v1/object/authenticated/${BUCKET}/${encodePath(objectPath)}`, { headers: headers(s.key) });
+  if (!r.ok) throw new Error(`Could not read the file (${r.status}).`);
+  return Buffer.from(await r.arrayBuffer());
+}
+
+/** Deletes stored files. Best effort: a file that is already gone is not an error. */
+export async function removeObjects(objectPaths: string[]) {
+  if (objectPaths.length === 0) return;
+  const s = supabase();
+  if (s) {
+    const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}`, {
+      method: 'DELETE',
+      headers: headers(s.key, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefixes: objectPaths }),
+    });
+    if (!r.ok) throw new Error(`Could not delete files (${r.status}).`);
+    return;
+  }
+  for (const p of objectPaths) {
+    const full = path.join(LOCAL_DIR, p);
+    if (full.startsWith(LOCAL_DIR)) await rm(full, { force: true });
+  }
 }
 
 /** Reads a locally stored file (development only). */

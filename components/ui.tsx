@@ -63,16 +63,19 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <div className="empty">{children}</div>;
 }
 
-export function PageHead({ title, sub, crumbs, children }: {
-  title: string; sub?: React.ReactNode; crumbs?: React.ReactNode; children?: React.ReactNode;
+export function PageHead({ title, sub, crumbs, icon, children }: {
+  title: string; sub?: React.ReactNode; crumbs?: React.ReactNode; icon?: React.ReactNode; children?: React.ReactNode;
 }) {
+  const text = (
+    <div>
+      {crumbs && <div className="crumbs">{crumbs}</div>}
+      <h1>{title}</h1>
+      {sub && <p className="muted">{sub}</p>}
+    </div>
+  );
   return (
     <div className="page-head">
-      <div>
-        {crumbs && <div className="crumbs">{crumbs}</div>}
-        <h1>{title}</h1>
-        {sub && <p className="muted">{sub}</p>}
-      </div>
+      {icon ? <div className="page-head__id">{icon}{text}</div> : text}
       {children && <div className="row">{children}</div>}
     </div>
   );

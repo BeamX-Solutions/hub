@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionForm, SubmitButton } from '@/components/forms';
+import { ClientLogo } from '@/components/ClientLogo';
 import { Timeline } from '@/components/Timeline';
 import { Empty, PageHead, PriorityBadge, RequestStatusBadge } from '@/components/ui';
 import { UserRows } from '@/components/UserRows';
@@ -24,8 +25,7 @@ import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
-import { createProjectAction, logWork, setClientPublicStatus, updateClientAction, updateProjectAction, viewAsClient } from '../actions';
-import { ClientFields } from '../ClientFields';
+import { createProjectAction, logWork, setClientPublicStatus, updateProjectAction, viewAsClient } from '../actions';
 
 function ProjectFields({ p }: { p?: Project }) {
   const id = (k: string) => `${k}-${p?.id ?? 'new'}`;
@@ -69,12 +69,23 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id),
   ]);
 
+  const recent = activity.slice(0, 10);
+  const older = activity.slice(10);
+  const webHost = client.website?.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const contact = [
+    client.contact_name && <span key="n">{client.contact_name}</span>,
+    client.contact_email && <a key="e" href={`mailto:${client.contact_email}`}>{client.contact_email}</a>,
+    client.phone && <span key="p">{client.phone}</span>,
+    client.website && <a key="w" href={client.website} target="_blank" rel="noreferrer">{webHost}</a>,
+  ].filter(Boolean);
+
   return (
     <>
       <PageHead
         title={client.name}
+        icon={<ClientLogo client={client} size={52} />}
         crumbs={<Link href="/team/clients">Clients</Link>}
-        sub={[client.contact_name, client.contact_email, client.phone].filter(Boolean).join(' · ') || 'No contact details yet'}
+        sub={contact.length ? <span className="dot-list">{contact}</span> : 'No contact details yet'}
       >
         {client.status !== 'active' && <span className="badge badge--amber">{client.status === 'paused' ? 'Paused' : 'Archived'}</span>}
         <Link href={`/team/requests/new?client=${client.id}`} className="btn btn--ghost">Log a request</Link>
@@ -84,9 +95,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <input type="hidden" name="clientId" value={client.id} />
           <button className="btn btn--ghost" title="See Hub the way this client's team sees it. Nothing can be changed from there.">View as client</button>
         </form>
+        <Link href={`/team/clients/${client.id}/edit`} className="btn btn--ghost">Edit</Link>
       </PageHead>
 
-      <div className="grid2">
+      <div className="client-grid">
+        {/* Work: what's open and what we built */}
         <div className="stack">
           <div className="card">
             <div className="card__head">
@@ -109,24 +122,6 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             )}
           </div>
 
-          <div className="card">
-            <div className="card__head"><h2>Activity</h2></div>
-            <div className="card__body" style={{ borderBottom: '1px solid var(--border)' }}>
-              <ActionForm action={logWork} className="form">
-                <input type="hidden" name="clientId" value={client.id} />
-                <div className="row">
-                  <input name="summary" required maxLength={300} placeholder="Log work done, e.g. Renewed SSL certificate" aria-label="Work done" className="grow" style={{ flex: 1, minWidth: 220 }} />
-                  <SubmitButton className="btn btn--ghost" pending="Logging…">Log work</SubmitButton>
-                </div>
-                <input name="detail" maxLength={300} placeholder="Optional note, e.g. Routine maintenance" aria-label="Note" />
-                <label className="check small"><input type="checkbox" name="visible" defaultChecked /> Show in the client&apos;s work log</label>
-              </ActionForm>
-            </div>
-            <Timeline items={activity} linkBase="/team/requests" showVisibility />
-          </div>
-        </div>
-
-        <div className="stack">
           <div className="card">
             <div className="card__head"><h2>Projects</h2></div>
             {projects.length > 0 && (
@@ -172,17 +167,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </details>
             </div>
           </div>
+        </div>
 
-          {timeOn && (
-          <div className="card">
-            <div className="card__head"><h2>Time this month</h2><Link href={`/team/time/report?client=${client.id}&from=${monthStart}`} className="small">Report</Link></div>
-            <div className="card__body row" style={{ gap: 28 }}>
-              <div><div className="small muted">Total</div><div className="stat__value" style={{ fontSize: 22 }}>{fmtDuration(time.total)}</div></div>
-              <div><div className="small muted">Billable</div><div className="stat__value" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtDuration(time.billable)}</div></div>
-            </div>
-          </div>
-          )}
-
+        {/* Running: sites, renewals and what we bill */}
+        <div className="stack">
           <div className="card">
             <div className="card__head"><h2>Sites</h2><Link href={`/team/uptime/new?client=${client.id}`} className="small">Monitor a site</Link></div>
             {sites.length === 0 ? <div className="empty">No sites monitored. Add their website so the team hears when it goes down.</div> : (
@@ -198,37 +186,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 ))}
               </ul>
             )}
-          </div>
-
-          {sites.some((m) => m.visible_to_client) && (
-            <div className="card">
-              <div className="card__head"><h2>Public status page</h2></div>
-              <div className="card__body">
+            {sites.some((m) => m.visible_to_client) && (
+              <div className="card__body" style={{ borderTop: '1px solid var(--border)' }}>
+                <h3 className="subhead">Public status page</h3>
                 <PublicStatusLink url={token ? `${siteUrl}/status/${token}` : null} action={setClientPublicStatus} clientId={client.id} audience="team" />
               </div>
-            </div>
-          )}
-
-          <div className="card">
-            <div className="card__head"><h2>Plans</h2><Link href={`/team/invoices/plans/new?client=${client.id}`} className="small">New plan</Link></div>
-            {plans.length === 0 ? <div className="empty">No plan. Add their maintenance or hosting plan so Hub invoices it on time.</div> : (
-              <ul className="list">
-                {plans.map((p) => (
-                  <li key={p.id} className="row row--between">
-                    <Link href={`/team/invoices/plans/${p.id}`} className="item-title">{p.name}</Link>
-                    <span className="small muted nowrap">{p.paused_at ? 'Paused' : `${fmtMoney(p.total)} ${perLabel[p.frequency]}`}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <div className="card">
-            <div className="card__head"><h2>Wiki</h2><Link href={`/team/wiki/new?template=client&client=${client.id}&title=${encodeURIComponent(`${client.name} setup`)}`} className="small">New page</Link></div>
-            {wiki.length === 0 ? <div className="empty">No notes yet. Write down how their site is hosted and deployed.</div> : (
-              <ul className="list">
-                {wiki.map((p) => <li key={p.id}><Link href={`/team/wiki/${p.id}`} className="item-title">{p.title}</Link>{p.section && <div className="meta"><span>{p.section}</span></div>}</li>)}
-              </ul>
             )}
           </div>
 
@@ -250,22 +212,47 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </div>
 
           <div className="card">
+            <div className="card__head"><h2>Plans</h2><Link href={`/team/invoices/plans/new?client=${client.id}`} className="small">New plan</Link></div>
+            {plans.length === 0 ? <div className="empty">No plan. Add their maintenance or hosting plan so Hub invoices it on time.</div> : (
+              <ul className="list">
+                {plans.map((p) => (
+                  <li key={p.id} className="row row--between">
+                    <Link href={`/team/invoices/plans/${p.id}`} className="item-title">{p.name}</Link>
+                    <span className="small muted nowrap">{p.paused_at ? 'Paused' : `${fmtMoney(p.total)} ${perLabel[p.frequency]}`}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {timeOn && (
+            <div className="card">
+              <div className="card__head"><h2>Time this month</h2><Link href={`/team/time/report?client=${client.id}&from=${monthStart}`} className="small">Report</Link></div>
+              <div className="card__body row" style={{ gap: 28 }}>
+                <div><div className="small muted">Total</div><div className="stat__value" style={{ fontSize: 22 }}>{fmtDuration(time.total)}</div></div>
+                <div><div className="small muted">Billable</div><div className="stat__value" style={{ fontSize: 22, color: 'var(--accent)' }}>{fmtDuration(time.billable)}</div></div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* People and notes */}
+        <div className="stack">
+          <div className="card">
             <div className="card__head"><h2>Portal users</h2></div>
             <UserRows users={users} roles={['client_admin', 'client_member']} />
-            <div className="card__body" style={{ borderTop: '1px solid var(--border)' }}>
+            <div className="card__body" style={users.length ? { borderTop: '1px solid var(--border)' } : undefined}>
               <details className="disclosure" open={users.length === 0}>
                 <summary><span className="btn btn--ghost btn--sm">Invite a portal user</span></summary>
                 <ActionForm action={inviteUser}>
                   <input type="hidden" name="clientId" value={client.id} />
-                  <div className="fields2">
-                    <div className="field">
-                      <label htmlFor="inv-name">Name</label>
-                      <input id="inv-name" name="name" required maxLength={80} defaultValue={users.length === 0 ? client.contact_name ?? '' : ''} />
-                    </div>
-                    <div className="field">
-                      <label htmlFor="inv-email">Email</label>
-                      <input id="inv-email" name="email" type="email" required defaultValue={users.length === 0 ? client.contact_email ?? '' : ''} />
-                    </div>
+                  <div className="field">
+                    <label htmlFor="inv-name">Name</label>
+                    <input id="inv-name" name="name" required maxLength={80} defaultValue={users.length === 0 ? client.contact_name ?? '' : ''} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="inv-email">Email</label>
+                    <input id="inv-email" name="email" type="email" required defaultValue={users.length === 0 ? client.contact_email ?? '' : ''} />
                   </div>
                   <div className="field">
                     <label htmlFor="inv-role">Role</label>
@@ -281,25 +268,47 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           </div>
 
           <div className="card">
-            <div className="card__body">
-              <details className="disclosure">
-                <summary><span className="btn btn--link">Edit client details</span></summary>
-                <ActionForm action={updateClientAction} reset={false}>
-                  <input type="hidden" name="id" value={client.id} />
-                  <ClientFields client={client} />
-                  <div className="field">
-                    <label htmlFor="status">Status</label>
-                    <select id="status" name="status" defaultValue={client.status}>
-                      <option value="active">Active</option>
-                      <option value="paused">Paused (portal still works)</option>
-                      <option value="archived">Archived (portal sign-in blocked)</option>
-                    </select>
-                  </div>
-                  <div><SubmitButton pending="Saving…">Save</SubmitButton></div>
-                </ActionForm>
+            <div className="card__head"><h2>Notes</h2><Link href={`/team/clients/${client.id}/edit`} className="small">{client.notes ? 'Edit' : 'Add'}</Link></div>
+            {client.notes
+              ? <div className="card__body"><p className="small pre">{client.notes}</p><p className="hint" style={{ marginTop: 8 }}>Team only, never shown to the client.</p></div>
+              : <div className="empty">No notes. Contract terms, billing, how they like to be contacted.</div>}
+          </div>
+
+          <div className="card">
+            <div className="card__head"><h2>Wiki</h2><Link href={`/team/wiki/new?template=client&client=${client.id}&title=${encodeURIComponent(`${client.name} setup`)}`} className="small">New page</Link></div>
+            {wiki.length === 0 ? <div className="empty">No notes yet. Write down how their site is hosted and deployed.</div> : (
+              <ul className="list">
+                {wiki.map((p) => <li key={p.id}><Link href={`/team/wiki/${p.id}`} className="item-title">{p.title}</Link>{p.section && <div className="meta"><span>{p.section}</span></div>}</li>)}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Activity: full width under the overview */}
+      <div className="card client-activity">
+        <div className="card__head"><h2>Activity</h2></div>
+        <div className="client-activity__body">
+          <div className="client-activity__log">
+            <ActionForm action={logWork} className="form">
+              <input type="hidden" name="clientId" value={client.id} />
+              <div className="field">
+                <label htmlFor="log-summary">Log work done</label>
+                <input id="log-summary" name="summary" required maxLength={300} placeholder="e.g. Renewed SSL certificate" />
+              </div>
+              <input name="detail" maxLength={300} placeholder="Optional note, e.g. Routine maintenance" aria-label="Note" />
+              <label className="check small"><input type="checkbox" name="visible" defaultChecked /> Show in the client&apos;s work log</label>
+              <div><SubmitButton className="btn btn--ghost btn--sm" pending="Logging…">Log work</SubmitButton></div>
+            </ActionForm>
+          </div>
+          <div className="client-activity__feed">
+            <Timeline items={recent} linkBase="/team/requests" showVisibility />
+            {older.length > 0 && (
+              <details className="disclosure client-activity__older">
+                <summary className="small"><span className="btn btn--link">Show {older.length} older</span></summary>
+                <Timeline items={older} linkBase="/team/requests" showVisibility />
               </details>
-              {client.notes && <p className="small muted pre" style={{ marginTop: 10 }}><strong>Notes:</strong> {client.notes}</p>}
-            </div>
+            )}
           </div>
         </div>
       </div>
