@@ -28,12 +28,13 @@ const cid = page.match(/\/team\/clients\/(\d+)$/)?.[1];
 check('client added → its page', !!cid, x.loc);
 
 r = await staff.get(page);
-check('client page shows the logo', r.html.includes(`src="/logos/${cid}?v=`));
+check('client page shows the logo inline, as a small thumbnail', r.html.includes('src="data:image/webp;base64,'));
+const thumb = r.html.match(/data:image\/webp;base64,[\w+/=]+/)?.[0];
 check('contact details are in the header', r.html.includes(`mailto:ada-${tag}@example.test`) && r.html.includes('>example.com<'));
 check('the page has the three-column layout and full-width activity', r.html.includes('class="client-grid"') && r.html.includes('client-activity'));
 check('internal notes show for the team', r.html.includes(`secret-note-${tag}`));
 check('an Edit link goes to the edit page', r.html.includes(`href="/team/clients/${cid}/edit"`));
-const logoUrl = r.html.match(new RegExp(`/logos/${cid}\\?v=[\\w-]+`))?.[0];
+const logoUrl = `/logos/${cid}`;
 
 let res = await fetch(base + logoUrl, { headers: { cookie: [...staff.jar].map(([k, v]) => `${k}=${v}`).join('; ') } });
 const body = Buffer.from(await res.arrayBuffer());
@@ -42,7 +43,7 @@ check('the logo is served safely', res.headers.get('x-content-type-options') ===
 check('signed-out visitors get nothing', (await fetch(base + logoUrl)).status === 404);
 
 r = await staff.get('/team/clients');
-check('clients list shows the logo', r.html.includes(`/logos/${cid}?v=`));
+check('clients list shows the logo inline', !!thumb && r.html.includes(thumb));
 check('clients without a logo show initials', r.html.includes('client-logo--initials'));
 
 // ---- who may see it
@@ -67,13 +68,13 @@ check('a logo over 1 MB is refused', msg(x.html).includes('over 1 MB'), msg(x.ht
 x = await staff.submit(edit, r.html, 'name="logo"', { ...fields(name), status: 'active', logo: file(JPG, 'new.jpg', 'image/jpeg') });
 check('a new logo saves', msg(x.html) === 'Saved.', msg(x.html));
 r = await staff.get(page);
-const logoUrl2 = r.html.match(new RegExp(`/logos/${cid}\\?v=[\\w-]+`))?.[0];
-check('the logo link changes so browsers fetch the new one', !!logoUrl2 && logoUrl2 !== logoUrl);
+// The test JPG is only a header, so it can't be shrunk: the page falls back to linking the file.
+check('the old thumbnail is gone and the new logo is linked instead', !r.html.includes(thumb) && r.html.includes(`src="/logos/${cid}?v=`));
 check('the new logo is served', (await staff.get(`/logos/${cid}`)).type === 'image/jpeg');
 r = await staff.get(edit);
 x = await staff.submit(edit, r.html, 'name="logo"', { ...fields(name), status: 'active', removeLogo: 'on' });
 r = await staff.get(page);
-check('the logo can be removed', msg(x.html) === 'Saved.' && !r.html.includes(`/logos/${cid}?v=`) && (await staff.get(`/logos/${cid}`)).status === 404);
+check('the logo can be removed', msg(x.html) === 'Saved.' && !r.html.includes(`/logos/${cid}?v=`) && !r.html.includes('data:image/webp') && (await staff.get(`/logos/${cid}`)).status === 404);
 
 // ---- deleting: only archived clients, only with the name typed, never with sent invoices
 r = await staff.get(edit);

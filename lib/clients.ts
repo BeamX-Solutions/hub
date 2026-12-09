@@ -11,6 +11,8 @@ export type Client = {
   notes: string | null;
   status: 'active' | 'paused' | 'archived';
   logo_path: string | null;
+  /** A small copy of the logo as a data: URL (lib/logos.ts), or null. */
+  logo_thumb: string | null;
   created_at: Date;
 };
 export type ClientSummary = Client & { open_requests: number; open_tasks: number; projects: number; users: number };

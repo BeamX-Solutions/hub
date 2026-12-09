@@ -9,11 +9,13 @@ const initials = (name: string) => {
 
 const tone = (name: string) => TONES[[...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % TONES.length];
 
-export function ClientLogo({ client, size = 32 }: { client: { id: number; name: string; logo_path: string | null }; size?: number }) {
+export function ClientLogo({ client, size = 32 }: { client: { id: number; name: string; logo_path: string | null; logo_thumb?: string | null }; size?: number }) {
   if (client.logo_path) {
+    // The small copy is part of the page, so it shows at once. Without one (older logos), load the full logo.
     const v = client.logo_path.split('/').pop()?.slice(0, 8);
+    const src = client.logo_thumb?.startsWith('data:image/webp;base64,') ? client.logo_thumb : `/logos/${client.id}?v=${v}`;
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={`/logos/${client.id}?v=${v}`} alt="" width={size} height={size} className="client-logo" style={{ width: size, height: size }} />;
+    return <img src={src} alt="" width={size} height={size} className="client-logo" style={{ width: size, height: size }} />;
   }
   return (
     <span className="client-logo client-logo--initials" aria-hidden="true"

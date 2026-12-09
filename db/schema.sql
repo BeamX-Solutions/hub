@@ -616,3 +616,6 @@ create table if not exists report_suggestions (
   created_at      timestamptz not null default now()
 );
 create index if not exists report_suggestions_report on report_suggestions (report_id, id);
+-- A small WebP copy of the logo (112 px, a few KB) as a data: URL, put straight into pages so logos show with the
+-- page instead of loading one by one. Made on upload; for older logos, the first time /logos/<id> serves them.
+alter table clients add column if not exists logo_thumb text;
