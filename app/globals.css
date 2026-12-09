@@ -950,3 +950,72 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 .weekly-grid { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
 @media (max-width: 960px) { .weekly-grid { grid-template-columns: 1fr; } }
 .nav-link__live--due { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
+
+/* =====================================================================
+   Contrast pass (Dec 2026): a navy sidebar, a grey page so white cards stand out, firmer borders,
+   and secondary text dark enough to read (4.5:1 or better). Light theme values; dark mode keeps its own.
+   ===================================================================== */
+:root {
+  --bg: #eceff4;
+  --surface-2: #eef1f6;
+  --border: #d8dde5;
+  --border-strong: #c2c9d4;
+  --muted: #4a5363;
+  --faint: #646d7c;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 2px 6px rgba(16, 24, 40, 0.05);
+  --card-head: #f7f9fc;
+  --sidebar-bg: #02428e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --card-head: transparent; --sidebar-bg: #0d1f3d; }
+}
+:root[data-theme='dark'] { --card-head: transparent; --sidebar-bg: #0d1f3d; }
+
+.card__head { background: var(--card-head); border-radius: var(--radius) var(--radius) 0 0; }
+.card__head h2 { color: var(--text); }
+
+/* The sidebar sets its own colours, so everything inside it (search, links, counts, account, theme switch) follows. */
+.sidebar {
+  background: var(--sidebar-bg);
+  border-right: 0;
+  --text: #ffffff;
+  --muted: rgba(255, 255, 255, 0.82);
+  --faint: rgba(255, 255, 255, 0.62);
+  --surface: rgba(255, 255, 255, 0.1);
+  --surface-2: rgba(255, 255, 255, 0.12);
+  --border: rgba(255, 255, 255, 0.16);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --accent: #02428e;
+  --accent-soft: #ffffff;
+  color: var(--text);
+}
+.sidebar input[type='search'] { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
+.sidebar input[type='search']::placeholder { color: rgba(255, 255, 255, 0.62); }
+.sidebar input[type='search']:focus { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.5); outline: none; }
+.sidebar .nav-link[aria-current='page'] { font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.sidebar .nav-link__count { background: #f27900; color: #fff; }
+.sidebar .nav-link__count--bad { background: #e5484d; color: #fff; }
+.sidebar .nav-link__live--due { background: #ffb547; box-shadow: 0 0 0 3px rgba(255, 181, 71, 0.25); }
+.sidebar .me[aria-current='page'] { color: var(--accent); }
+.sidebar .me[aria-current='page'] .faint { color: var(--accent); opacity: 0.75; }
+.sidebar .theme-switch__btn[aria-pressed='true'] { color: #02428e; background: #fff; }
+.sidebar .btn--ghost { background: transparent; color: #fff; border-color: rgba(255, 255, 255, 0.3); }
+
+/* Back: up one level on nested pages, at the top left of the content */
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 14px; padding: 6px 12px 6px 9px;
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface);
+  color: var(--text); font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow);
+}
+.back-link:hover { text-decoration: none; border-color: var(--accent); color: var(--accent); }
+.back-link .icon { width: 16px; height: 16px; }
+/* The small grey trail above a title repeats the Back button, so it hides when Back is shown. */
+.back-link ~ .page-head .crumbs, .back-link ~ * .page-head .crumbs { display: none; }
+/* Stat tiles sit in a grid: the "card after card" gap must not push tiles 2+ down. */
+.stats > .card + .card { margin-top: 0; }
+/* Dark mode: a softer highlight for the current page, so it doesn't glare against the dark sidebar. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sidebar { --accent: #ffffff; --accent-soft: rgba(90, 149, 255, 0.24); }
+}
+:root[data-theme='dark'] .sidebar { --accent: #ffffff; --accent-soft: rgba(90, 149, 255, 0.24); }
+:root[data-theme='dark'] .sidebar .theme-switch__btn[aria-pressed='true'] { color: #fff; background: rgba(90, 149, 255, 0.35); }

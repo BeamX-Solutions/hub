@@ -1,3 +1,4 @@
+import { BackLink } from './BackLink';
 import { Brand } from './Brand';
 import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconRenewals, IconReport, IconRequests, IconSearch, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWeekly, IconWiki } from './icons';
 import { NavLink } from './NavLink';
@@ -27,7 +28,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Brand href="/team" sub="BeamX team" />
+        <Brand href="/team" sub="BeamX team" tone="light" />
         <NavMenu>
           <form action="/team/search" role="search" className="nav-search">
             <IconSearch />
@@ -78,7 +79,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           </div>
         </div>
       </aside>
-      <main className="main">{children}</main>
+      <main className="main"><BackLink />{children}</main>
     </div>
   );
 }

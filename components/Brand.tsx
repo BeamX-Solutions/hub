@@ -17,10 +17,10 @@ export function BrandMark({ size = 28, tone = 'auto', className = 'brand__mark' 
   );
 }
 
-export function Brand({ href = '/', sub }: { href?: string; sub?: string }) {
+export function Brand({ href = '/', sub, tone = 'auto' }: { href?: string; sub?: string; tone?: 'auto' | 'light' }) {
   return (
     <Link href={href} className="brand">
-      <BrandMark />
+      <BrandMark tone={tone} />
       <span>
         Hub
         {sub && <span className="brand__sub">{sub}</span>}
