@@ -30,11 +30,11 @@ export default async function MonitorPage({ params, searchParams }: {
   const strip = [...checks].reverse();
   const maxMs = Math.max(500, ...strip.map((c) => c.ms ?? 0));
   const account = m.client_name ?? 'BeamX (our own)';
-  const opForm = (op: string, label: string, ghost = true) => (
+  const opForm = (op: string, label: string, ghost = true, confirm?: string) => (
     <ActionForm action={manageMonitor} reset={false} className="row">
       <input type="hidden" name="id" value={m.id} />
       <input type="hidden" name="op" value={op} />
-      <SubmitButton className={ghost ? 'btn btn--ghost btn--sm' : 'btn btn--sm'} pending="Working…">{label}</SubmitButton>
+      <SubmitButton className={ghost ? 'btn btn--ghost btn--sm' : 'btn btn--sm'} pending="Working…" confirm={confirm}>{label}</SubmitButton>
     </ActionForm>
   );
 
@@ -113,7 +113,7 @@ export default async function MonitorPage({ params, searchParams }: {
               <p className="small muted" style={{ margin: 0 }}>
                 {m.paused_at ? `Paused ${timeAgo(m.paused_at)}. No checks or alerts until it's resumed.` : 'During planned work or a migration: no checks, no alerts, and clients don’t see it.'}
               </p>
-              {opForm(m.paused_at ? 'resume' : 'pause', m.paused_at ? 'Resume' : 'Pause monitoring')}
+              {opForm(m.paused_at ? 'resume' : 'pause', m.paused_at ? 'Resume' : 'Pause monitoring', true, m.paused_at ? undefined : 'Pause checks? No downtime alerts until you resume.')}
               {me.isAdmin && (
                 <ActionForm action={manageMonitor} reset={false} className="row">
                   <input type="hidden" name="id" value={m.id} />

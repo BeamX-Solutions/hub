@@ -35,6 +35,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
     <>
       <PageHead title="Credentials vault" sub="Client logins, hosting and domains. Secrets stay hidden until you reveal them, and every reveal is logged.">
         {me.isAdmin && <Link href="/team/vault/log" className="btn btn--ghost">Access log</Link>}
+        <Link href="/team/vault/import" className="btn btn--ghost">Import</Link>
         <Link href={clientId ? `/team/vault/new?client=${clientId}` : '/team/vault/new'} className="btn">Add login</Link>
       </PageHead>
 

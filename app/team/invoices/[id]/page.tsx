@@ -37,7 +37,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                 <p className="small muted" style={{ margin: 0 }}>Emails {inv.client_name}&rsquo;s portal users (and their contact email), and shows the invoice in their portal. A sent invoice can&rsquo;t be edited.</p>
                 <ActionForm action={sendInvoice} reset={false}>
                   <input type="hidden" name="id" value={inv.id} />
-                  <SubmitButton pending="Sending…">Send invoice</SubmitButton>
+                  <SubmitButton pending="Sending…" confirm={`Email ${inv.number} to ${inv.client_name}? It can't be edited after.`}>Send invoice</SubmitButton>
                 </ActionForm>
               </div>
             </div>
@@ -60,7 +60,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
                     <label htmlFor="note">Note (optional)</label>
                     <input id="note" name="note" maxLength={200} placeholder="e.g. Bank transfer, ref 0042" />
                   </div>
-                  <SubmitButton pending="Saving…">Record payment</SubmitButton>
+                  <SubmitButton pending="Saving…" confirm="Record this payment against the invoice?">Record payment</SubmitButton>
                 </ActionForm>
               </div>
             </div>

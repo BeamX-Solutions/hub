@@ -41,7 +41,8 @@ export default async function PortalTeam() {
                     <ActionForm action={manageColleague} className="row" reset={false}>
                       <input type="hidden" name="id" value={u.id} />
                       <input type="hidden" name="op" value={u.active ? 'pause' : 'activate'} />
-                      <SubmitButton className={u.active ? 'btn btn--danger btn--sm' : 'btn btn--ghost btn--sm'}>{u.active ? 'Remove access' : 'Restore access'}</SubmitButton>
+                      <SubmitButton className={u.active ? 'btn btn--danger btn--sm' : 'btn btn--ghost btn--sm'}
+                        confirm={u.active ? `Remove ${u.name.split(' ')[0]}'s access to Hub?` : undefined}>{u.active ? 'Remove access' : 'Restore access'}</SubmitButton>
                     </ActionForm>
                   </div>
                 )}

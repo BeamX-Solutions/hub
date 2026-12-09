@@ -86,7 +86,7 @@ export default async function RenewalPage({ params, searchParams }: {
               <ActionForm action={manageRenewal} reset={false} className="row">
                 <input type="hidden" name="id" value={r.id} />
                 <input type="hidden" name="op" value={r.stopped_at ? 'resume' : 'stop'} />
-                <SubmitButton className="btn btn--ghost btn--sm">{r.stopped_at ? 'Track again' : 'Stop tracking'}</SubmitButton>
+                <SubmitButton className="btn btn--ghost btn--sm" confirm={r.stopped_at ? undefined : 'Stop all reminders for this?'}>{r.stopped_at ? 'Track again' : 'Stop tracking'}</SubmitButton>
               </ActionForm>
               {me.isAdmin && (
                 <ActionForm action={manageRenewal} reset={false} className="row">

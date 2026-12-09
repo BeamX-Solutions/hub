@@ -38,12 +38,30 @@ export function FormMessage({ state }: { state: FormState }) {
   return null;
 }
 
-export function SubmitButton({ children, pending: pendingLabel, className = 'btn', name, value }: {
-  children: React.ReactNode; pending?: string; className?: string; name?: string; value?: string;
+/**
+ * A form's submit button. With `confirm`, the first click (or Enter in the form, which browsers turn into a
+ * click on this button) asks the question inline instead, and only "Yes" submits.
+ */
+export function SubmitButton({ children, pending: pendingLabel, className = 'btn', name, value, confirm }: {
+  children: React.ReactNode; pending?: string; className?: string; name?: string; value?: string; confirm?: string;
 }) {
   const { pending } = useFormStatus();
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { if (!pending) setAsking(false); }, [pending]);
+  if (confirm && asking) {
+    return (
+      <span className="confirm-ask" role="group" aria-label={confirm}>
+        <span className="small">{confirm}</span>
+        <button className={className} disabled={pending} name={name} value={value} autoFocus>
+          {pending && pendingLabel ? pendingLabel : 'Yes'}
+        </button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setAsking(false)} disabled={pending}>Cancel</button>
+      </span>
+    );
+  }
   return (
-    <button className={className} disabled={pending} name={name} value={value}>
+    <button className={className} disabled={pending} name={name} value={value}
+      onClick={confirm ? (e) => { e.preventDefault(); setAsking(true); } : undefined}>
       {pending && pendingLabel ? pendingLabel : children}
     </button>
   );

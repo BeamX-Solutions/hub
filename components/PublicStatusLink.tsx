@@ -24,8 +24,8 @@ export function PublicStatusLink({ url, action, clientId, audience }: {
           <CopyLink url={url} />
           <div className="row">
             <a href={url} target="_blank" rel="noreferrer noopener" className="btn btn--ghost btn--sm">Open</a>
-            <SubmitButton className="btn btn--ghost btn--sm" name="op" value="on" pending="Saving…">New link</SubmitButton>
-            <SubmitButton className="btn btn--ghost btn--sm" name="op" value="off" pending="Saving…">Turn off</SubmitButton>
+            <SubmitButton className="btn btn--ghost btn--sm" name="op" value="on" pending="Saving…" confirm="Make a new link? The old one stops working.">New link</SubmitButton>
+            <SubmitButton className="btn btn--ghost btn--sm" name="op" value="off" pending="Saving…" confirm="Turn off the public page? The link stops working.">Turn off</SubmitButton>
           </div>
           <p className="small faint" style={{ margin: 0 }}>A new link stops the old one working.</p>
         </>

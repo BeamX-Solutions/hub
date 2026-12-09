@@ -17,7 +17,8 @@ export function RenewForm({ r, compact = false }: { r: Renewal; compact?: boolea
       <input type="hidden" name="id" value={r.id} />
       <label className={compact ? 'sr-only' : 'small muted'} htmlFor={`renew-${r.id}`}>Renewed until</label>
       <input id={`renew-${r.id}`} name="newExpiry" type="date" defaultValue={plusYear(r.expires_on)} required />
-      <SubmitButton className="btn btn--ghost btn--sm" pending="Saving…">Mark renewed</SubmitButton>
+      <SubmitButton className="btn btn--ghost btn--sm" pending="Saving…"
+        confirm={`Mark ${r.name} renewed until the date shown?${r.client_id && r.visible_to_client ? ' Their work log will show it.' : ''}`}>Mark renewed</SubmitButton>
     </ActionForm>
   );
 }

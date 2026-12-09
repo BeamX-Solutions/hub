@@ -1019,3 +1019,17 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 }
 :root[data-theme='dark'] .sidebar { --accent: #ffffff; --accent-soft: rgba(90, 149, 255, 0.24); }
 :root[data-theme='dark'] .sidebar .theme-switch__btn[aria-pressed='true'] { color: #fff; background: rgba(90, 149, 255, 0.35); }
+
+/* A button's "Are you sure?" step (SubmitButton confirm) */
+.confirm-ask {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  padding: 6px 8px; border: 1px solid var(--warn); border-radius: 8px;
+  background: var(--warn-soft);
+}
+.confirm-ask > .small { font-weight: 500; }
+
+/* Vault import preview */
+.import-table td { vertical-align: top; }
+.import-table__out td { opacity: 0.55; }
+.import-yes { color: var(--accent); font-size: 0.8em; }
+.warn-text { color: var(--warn); }

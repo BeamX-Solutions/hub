@@ -88,7 +88,7 @@ export function TimerCard({ timer, o, defaults }: { timer: Timer | null; o: Opti
         </div>
         <ActionForm action={timerStop} reset={false} className="row">
           <SubmitButton pending="Stopping…">Stop and log</SubmitButton>
-          <SubmitButton className="btn btn--ghost btn--sm" name="discard" value="1">Discard</SubmitButton>
+          <SubmitButton className="btn btn--ghost btn--sm" name="discard" value="1" confirm="Throw away this timer without logging it?">Discard</SubmitButton>
         </ActionForm>
       </div>
     );

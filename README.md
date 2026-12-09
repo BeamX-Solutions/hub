@@ -160,7 +160,7 @@ middleware.ts      first gate: staff → /team, clients → /portal, everyone el
 
 ## Beyond Phase 1
 
-- **Phase 2:** two-step sign-in for staff, credentials Vault (AES-256-GCM, staff only, every reveal logged), renewals tracker with reminders, invoices with PDFs, team calendar, time tracking (off by default).
+- **Phase 2:** two-step sign-in for staff, credentials Vault (AES-256-GCM, staff only, every reveal logged; Vault → Import adds logins from an .xlsx or .csv sheet, read by `lib/sheet.ts` with no spreadsheet library), renewals tracker with reminders, invoices with PDFs, team calendar, time tracking (off by default).
 - **Phase 3:** file attachments on requests, monthly client reports, uptime monitoring, internal wiki.
 - **Since then:** sign-in throttling, end-to-end tests and CI, nightly encrypted backups, error tracking, recurring tasks, maintenance plans with recurring invoices, "View as client", search, reply-time tracking, replying by email and client status pages.
 

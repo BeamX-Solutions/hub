@@ -114,7 +114,7 @@ export default async function CredentialPage({ params, searchParams }: {
               <ActionForm action={manageCredential} reset={false} className="row">
                 <input type="hidden" name="id" value={c.id} />
                 <input type="hidden" name="op" value={c.archived_at ? 'restore' : 'archive'} />
-                <SubmitButton className="btn btn--ghost btn--sm">{c.archived_at ? 'Restore' : 'Archive'}</SubmitButton>
+                <SubmitButton className="btn btn--ghost btn--sm" confirm={c.archived_at ? undefined : 'Archive this login? It moves out of the main list.'}>{c.archived_at ? 'Restore' : 'Archive'}</SubmitButton>
               </ActionForm>
               {me.isAdmin && (
                 <ActionForm action={manageCredential} reset={false} className="row">

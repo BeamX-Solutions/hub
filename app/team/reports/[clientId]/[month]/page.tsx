@@ -38,7 +38,8 @@ export default async function TeamReportPage({ params }: { params: Promise<{ cli
                   placeholder={`e.g. A busy month: the new menu went live and we renewed your SSL certificate. Next month we'll start on the booking page.`} />
                 <div className="row">
                   <SubmitButton className="btn btn--ghost" pending="Saving…">Save note</SubmitButton>
-                  <SubmitButton name="publish" value="1" pending="Publishing…">{meta.published_at ? 'Save and update' : 'Save and publish'}</SubmitButton>
+                  <SubmitButton name="publish" value="1" pending="Publishing…"
+                    confirm={meta.published_at ? undefined : `Publish it and email ${client.name}'s portal users?`}>{meta.published_at ? 'Save and update' : 'Save and publish'}</SubmitButton>
                 </div>
                 <p className="small muted" style={{ margin: 0 }}>Publishing adds it to {client.name}&rsquo;s portal and emails their portal users once.</p>
               </ActionForm>
@@ -52,7 +53,7 @@ export default async function TeamReportPage({ params }: { params: Promise<{ cli
                 <ActionForm action={unpublishReport} reset={false} className="row">
                   <input type="hidden" name="clientId" value={client.id} />
                   <input type="hidden" name="month" value={month} />
-                  <SubmitButton className="btn btn--ghost btn--sm">Unpublish</SubmitButton>
+                  <SubmitButton className="btn btn--ghost btn--sm" confirm="Take it out of the client's portal?">Unpublish</SubmitButton>
                 </ActionForm>
               </div>
             </div>

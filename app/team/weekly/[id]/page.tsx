@@ -170,7 +170,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
                   <div className="card__body">
                     <ActionForm action={applyAllSuggestions} reset={false} className="row">
                       <input type="hidden" name="id" value={r.id} />
-                      <SubmitButton className="btn btn--ghost btn--sm" pending="Applying…">Apply all {pending.length} as suggested</SubmitButton>
+                      <SubmitButton className="btn btn--ghost btn--sm" pending="Applying…" confirm={`Apply all ${pending.length} without reviewing each one?`}>Apply all {pending.length} as suggested</SubmitButton>
                     </ActionForm>
                   </div>
                 )}

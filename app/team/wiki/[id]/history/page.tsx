@@ -35,7 +35,7 @@ export default async function WikiHistory({ params, searchParams }: { params: Pr
                   <ActionForm action={restoreRevision} reset={false} className="row">
                     <input type="hidden" name="id" value={page.id} />
                     <input type="hidden" name="revId" value={shown.id} />
-                    <SubmitButton className="btn btn--sm" pending="Restoring…">Restore this version</SubmitButton>
+                    <SubmitButton className="btn btn--sm" pending="Restoring…" confirm="Replace the page with this version? The current one stays in the history.">Restore this version</SubmitButton>
                   </ActionForm>
                 )}
               </div>

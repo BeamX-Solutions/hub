@@ -49,7 +49,7 @@ export function UserRows({ users, roles, meId, action = manageUser }: {
                 {op(u, 'rename', <input name="name" defaultValue={u.name} maxLength={80} aria-label="Name" className="input-sm" />, <SubmitButton className="btn btn--ghost btn--sm">Rename</SubmitButton>)}
                 {roles.length > 1 && op(u, 'role',
                   <select name="role" defaultValue={u.role} aria-label="Role" className="input-sm">{roles.map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select>,
-                  <SubmitButton className="btn btn--ghost btn--sm">Change role</SubmitButton>)}
+                  <SubmitButton className="btn btn--ghost btn--sm" confirm={`Change ${u.name.split(' ')[0]}'s role and sign them out?`}>Change role</SubmitButton>)}
                 {u.kind === 'staff' && u.totp_enabled && u.id !== meId && op(u, 'reset2fa', null,
                   <ConfirmButton confirm={`Turn off 2FA for ${u.name.split(' ')[0]} and sign them out?`}>Reset two-step sign-in</ConfirmButton>)}
                 {!u.has_password
