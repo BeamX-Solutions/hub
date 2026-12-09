@@ -66,6 +66,7 @@ For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: for files attached to requests. Copy them from Supabase (Project Settings → API Keys; use the legacy `service_role` key). Hub creates its private `hub-attachments` bucket on the first upload. Without them, uploads on Vercel are refused.
    - optional `TEAM_ALERT_EMAILS`: extra addresses for new-request alerts
    - optional `INBOUND_EMAIL_DOMAIN` and `RESEND_WEBHOOK_SECRET`: let clients reply to request emails (see "Email replies" below)
+   - optional `ANTHROPIC_API_KEY`: lets Claude turn weekly reports into suggested tasks (see "Weekly reports" below)
    - `CRON_SECRET`: a long random value (`openssl rand -base64 32`). Vercel sends it with the daily renewal-reminder job (`vercel.json`, 08:00 Lagos time); without it the job refuses to run.
 
    Don't set `DB_MAX_CONNECTIONS`, which is only for the local database. Set the Vercel function region (Settings → Functions) to match the Supabase region.
@@ -133,6 +134,12 @@ Leave both variables unset to keep replies in Hub only. Emails then go out exact
 ### Status pages
 
 Clients see their sites at **Status** in the portal: online or not right now, a bar for each of the last 90 days, and recent problems. Only sites set to show in the client's portal appear, and paused sites are hidden. A client can also have a **public status page** to share with their own customers, at `/status/<random link>`. It's off until staff turn it on from the client's page in Hub, or the client admin turns it on from their Status page. It shows site names and up/down history only, never addresses or error details. **New link** replaces the link, and the old one stops working. Archived clients' public pages are switched off.
+
+### Weekly reports
+
+Each team member writes a report every Monday at **Weekly reports**: what they did last week and what's next. A new report starts as a draft from Hub (work they finished or logged since the Monday before, and their open tasks as the backlog), and people can paste their usual Word or Google Docs report instead. Everyone on the team can read every report. On Monday mornings the daily job emails anyone who hasn't written theirs.
+
+With `ANTHROPIC_API_KEY` set, the author or an admin can press **Suggest updates with Claude**. Claude (Opus 5.5) reads the report with the list of clients, team members and open tasks, and suggests new tasks (with an owner, client and due date), open tasks to mark done, and lines for clients' work logs. Nothing changes until someone applies a suggestion; each one can be edited first or dismissed. The report text is sent to Anthropic's API, so logins never belong in reports (Hub refuses text that looks like a password). Each run costs a few cents.
 
 `db:setup` is safe to run again after pulling schema changes. Use it the same way, with the production `DATABASE_URL` in front of the command.
 

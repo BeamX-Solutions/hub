@@ -15,6 +15,7 @@
     "test:e2e": "node scripts/test-e2e.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "next": "^15.5.29",
     "pdf-lib": "^1.17.1",
     "postgres": "^4.2.0",

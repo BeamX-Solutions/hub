@@ -43,5 +43,7 @@ How to run and deploy: see README.md.
 
 - **Status pages (done, 2026-12-06):** client Status page in the portal and optional public page per client (`lib/status.ts`, `/status/[token]`; `clients.status_token`, null = off; names and up/down history only, never addresses or errors). Downtime alerts stay email-only (SMS/WhatsApp through Termii was built and dropped as not worth the cost). Online payments (Paystack) are on hold.
 
+- **Weekly reports (done, 2026-12-09):** `/team/weekly`, `lib/weekly.ts`. One Markdown report per person per week (`weekly_reports`, dated the Monday), draft built from their activity and open tasks, Monday reminder from the daily cron. Claude suggestions (`lib/report-ai.ts`, `@anthropic-ai/sdk`, Opus 5.5 with structured output, off unless `ANTHROPIC_API_KEY`) are stored in `report_suggestions` and change nothing until the author or an admin applies one. Obinna's longer-term aim: reports update project plans and assign work automatically (Hub has no project plans yet).
+
 ## Naming
 - Don't use the name "Beacon": it is an existing BeamX tool being integrated with BeamX GDI.

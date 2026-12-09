@@ -1,0 +1,205 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ActionForm, ConfirmButton, SubmitButton } from '@/components/forms';
+import { Markdown } from '@/components/Markdown';
+import { Empty, PageHead } from '@/components/ui';
+import { staffPage } from '@/lib/auth';
+import { clientOptions } from '@/lib/clients';
+import { fmtDateTime, fmtDay, timeAgo } from '@/lib/format';
+import { PRIORITIES, priorityLabel } from '@/lib/labels';
+import { aiOn } from '@/lib/report-ai';
+import { listStaff } from '@/lib/users';
+import { getReport, listSuggestions, weekLabel, type Suggestion } from '@/lib/weekly';
+import { applyAllSuggestions, decideSuggestion, deleteReportAction, suggestActions } from '../actions';
+
+export const metadata = { title: 'Weekly report' };
+// Asking Claude for suggestions can take a while on a long report.
+export const maxDuration = 120;
+
+const KIND: Record<Suggestion['kind'], string> = { create_task: 'New task', complete_task: 'Mark done', log_work: 'Work log' };
+const BADGE: Record<Suggestion['kind'], string> = { create_task: 'badge--blue', complete_task: 'badge--green', log_work: 'badge--violet' };
+const dateValue = (d: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
+
+type Opt = { id: number; name: string };
+
+function Pending({ s, clients, staff }: { s: Suggestion; clients: Opt[]; staff: Opt[] }) {
+  const buttons = (
+    <div className="row">
+      <SubmitButton className="btn btn--sm" name="op" value="apply" pending="Applying…">{s.kind === 'complete_task' ? 'Mark done' : s.kind === 'log_work' ? 'Add to work log' : 'Create task'}</SubmitButton>
+      <SubmitButton className="btn btn--ghost btn--sm" name="op" value="dismiss">Dismiss</SubmitButton>
+    </div>
+  );
+  return (
+    <li className="suggestion">
+      <ActionForm action={decideSuggestion} reset={false} className="form form--tight">
+        <input type="hidden" name="sid" value={s.id} />
+        <div className="row row--between">
+          <span className={`badge ${BADGE[s.kind]}`}>{KIND[s.kind]}</span>
+          {s.client_name && s.kind === 'complete_task' && <span className="small faint">{s.client_name}</span>}
+        </div>
+        {s.kind === 'complete_task' ? (
+          <div>
+            <Link href={`/team/tasks/${s.task_id}`} className="item-title">{s.task_title ?? s.title}</Link>
+            {s.task_status === 'done' && <span className="small faint"> (already done)</span>}
+          </div>
+        ) : (
+          <>
+            <input name="title" defaultValue={s.title} required maxLength={160} aria-label="Title" />
+            <div className="fields2">
+              <select name="clientId" defaultValue={s.client_id ?? ''} aria-label="Client">
+                <option value="">{s.kind === 'log_work' ? 'Choose a client' : 'Internal (no client)'}</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              {s.kind === 'create_task' ? (
+                <select name="assigneeId" defaultValue={s.assignee_id ?? ''} aria-label="Assign to">
+                  <option value="">Unassigned</option>
+                  {staff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                </select>
+              ) : (
+                <label className="check small">
+                  <input type="hidden" name="visibility" value="1" />
+                  <input type="checkbox" name="showToClient" defaultChecked /> The client sees this
+                </label>
+              )}
+            </div>
+            {s.kind === 'create_task' && (
+              <div className="fields2">
+                <input type="date" name="dueOn" defaultValue={dateValue(s.due_on)} aria-label="Due date" />
+                <select name="priority" defaultValue={s.priority} aria-label="Priority">
+                  {PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}
+                </select>
+              </div>
+            )}
+            {s.detail && s.kind === 'create_task' && <p className="small muted">{s.detail}</p>}
+          </>
+        )}
+        {s.reason && <p className="small faint suggestion__reason">From the report: &ldquo;{s.reason}&rdquo;</p>}
+        {buttons}
+      </ActionForm>
+    </li>
+  );
+}
+
+function Decided({ s }: { s: Suggestion }) {
+  const what = s.status === 'dismissed' ? 'Dismissed'
+    : s.kind === 'create_task' ? 'Task created' : s.kind === 'complete_task' ? 'Marked done' : 'Logged';
+  const target = s.kind === 'create_task' && s.result_task_id ? `/team/tasks/${s.result_task_id}`
+    : s.kind === 'complete_task' && s.task_id ? `/team/tasks/${s.task_id}`
+    : s.kind === 'log_work' && s.client_id ? `/team/clients/${s.client_id}` : null;
+  return (
+    <li className={s.status === 'dismissed' ? 'faint' : undefined}>
+      <div>{target && s.status === 'applied' ? <Link href={target}>{s.title}</Link> : s.title}</div>
+      <div className="meta">
+        <span>{what}</span>
+        {s.client_name && <span>{s.client_name}</span>}
+        {s.kind === 'create_task' && s.assignee_name && <span>{s.assignee_name}</span>}
+        {s.kind === 'create_task' && s.due_on && <span>due {fmtDay(s.due_on)}</span>}
+        {s.decided_at && <span>{timeAgo(s.decided_at)}{s.decided_by_name ? ` by ${s.decided_by_name}` : ''}</span>}
+      </div>
+    </li>
+  );
+}
+
+export default async function WeeklyReportView({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; did?: string; n?: string }>;
+}) {
+  const me = await staffPage();
+  const id = Number((await params).id);
+  const r = Number.isInteger(id) && id > 0 ? await getReport(id) : null;
+  if (!r) notFound();
+  const { saved, did, n } = await searchParams;
+  const count = Math.max(0, Math.min(99, Number(n) || 0));
+  const didText: Record<string, string> = {
+    created: 'Task created and added to the board.', done: 'Task marked as done.', logged: 'Added to the client’s work log.',
+    dismissed: 'Suggestion dismissed.', stale: 'That suggestion had already been dealt with.',
+    all: `Applied ${count} suggestion${count === 1 ? '' : 's'}.`,
+  };
+  const mine = r.user_id === me.id;
+  const manage = mine || me.isAdmin;
+  const [suggestions, clients, staff] = await Promise.all([listSuggestions(r.id), clientOptions(), listStaff()]);
+  const activeStaff = staff.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }));
+  const pending = suggestions.filter((s) => s.status === 'pending');
+  const decided = suggestions.filter((s) => s.status !== 'pending');
+  const ai = aiOn();
+
+  return (
+    <>
+      <PageHead title={`${r.author_name}: ${weekLabel(r.week_of)}`} crumbs={<Link href="/team/weekly">Weekly reports</Link>}
+        sub={`Written ${fmtDateTime(r.created_at)}${+new Date(r.updated_at) - +new Date(r.created_at) > 60_000 ? ` · edited ${timeAgo(r.updated_at)}` : ''}`}>
+        {mine && <Link href={`/team/weekly/${r.id}/edit`} className="btn btn--ghost">Edit</Link>}
+      </PageHead>
+      {did && didText[did] && <p className="notice" role="status" style={{ marginBottom: 14 }}>{didText[did]}</p>}
+      {saved && <p className="notice" role="status" style={{ marginBottom: 14 }}>Report saved.{manage && ai && !r.suggested_at ? ' Next: ask Claude what to update in Hub.' : ''}</p>}
+
+      <div className="grid2 weekly-grid">
+        <article className="card wiki-page">
+          <div className="card__body"><Markdown text={r.body} titles={new Map()} /></div>
+        </article>
+
+        <div className="stack">
+          <div className="card">
+            <div className="card__head">
+              <h2>Updates for Hub</h2>
+              {pending.length > 0 && <span className="small faint">{pending.length} to check</span>}
+            </div>
+            <div className="card__body stack">
+              {!ai ? (
+                <p className="small muted">Claude can read this report and suggest tasks to create, tasks to mark done and client work to log. An admin needs to add an <code>ANTHROPIC_API_KEY</code> to turn it on.</p>
+              ) : !manage ? (
+                <p className="small muted">{r.author_name} or an admin can ask Claude to turn this report into tasks and work log entries.</p>
+              ) : (
+                <ActionForm action={suggestActions} reset={false} className="form form--tight">
+                  <input type="hidden" name="id" value={r.id} />
+                  <p className="small muted">
+                    {r.suggested_at
+                      ? `Claude read this report ${timeAgo(r.suggested_at)}. Run it again after editing the report; it replaces the suggestions you haven't dealt with yet.`
+                      : 'Claude reads the report and suggests tasks to create, open tasks to mark done and client work to log. Nothing changes until you apply it.'}
+                  </p>
+                  <div><SubmitButton className={r.suggested_at ? 'btn btn--ghost btn--sm' : 'btn btn--sm'} pending="Claude is reading the report…">{r.suggested_at ? 'Suggest again' : 'Suggest updates with Claude'}</SubmitButton></div>
+                </ActionForm>
+              )}
+            </div>
+            {pending.length > 0 && (
+              <>
+                <ul className="list suggestions">
+                  {pending.map((s) => manage
+                    ? <Pending key={s.id} s={s} clients={clients} staff={activeStaff} />
+                    : <li key={s.id}><span className={`badge ${BADGE[s.kind]}`}>{KIND[s.kind]}</span> {s.title}</li>)}
+                </ul>
+                {manage && pending.length > 1 && (
+                  <div className="card__body">
+                    <ActionForm action={applyAllSuggestions} reset={false} className="row">
+                      <input type="hidden" name="id" value={r.id} />
+                      <SubmitButton className="btn btn--ghost btn--sm" pending="Applying…">Apply all {pending.length} as suggested</SubmitButton>
+                    </ActionForm>
+                  </div>
+                )}
+              </>
+            )}
+            {ai && manage && r.suggested_at && pending.length === 0 && decided.length === 0 && (
+              <div className="card__body"><Empty>Nothing to update from this report.</Empty></div>
+            )}
+          </div>
+
+          {decided.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Done from this report</h2><span className="small faint">{decided.filter((s) => s.status === 'applied').length} applied</span></div>
+              <ul className="list">{decided.map((s) => <Decided key={s.id} s={s} />)}</ul>
+            </div>
+          )}
+
+          {manage && (
+            <div className="card">
+              <div className="card__body">
+                <ActionForm action={deleteReportAction} reset={false} className="row">
+                  <input type="hidden" name="id" value={r.id} />
+                  <ConfirmButton confirm="Delete this report? Tasks already created from it stay.">Delete report</ConfirmButton>
+                </ActionForm>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

@@ -581,3 +581,38 @@ create unique index if not exists clients_status_token on clients (status_token)
 -- Storage path of the client's logo (PNG, JPG or WebP) in the private hub-attachments bucket, served by /logos/<id>
 -- to staff and to that client's own users. Null = no logo; the UI shows the client's initials instead.
 alter table clients add column if not exists logo_path text;
+
+-- ---- Weekly reports ----
+-- Each team member writes one report a week (Markdown), dated the Monday it is written. Claude can read a report
+-- and suggest actions (new tasks, tasks to mark done, work to log); nothing changes until a person applies one.
+create table if not exists weekly_reports (
+  id            serial primary key,
+  user_id       int not null references users(id) on delete cascade,
+  week_of       date not null,                  -- the Monday the report is dated
+  body          text not null default '',
+  suggested_at  timestamptz,                    -- when Claude last read it
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (user_id, week_of)
+);
+create index if not exists weekly_reports_week on weekly_reports (week_of desc);
+
+create table if not exists report_suggestions (
+  id              serial primary key,
+  report_id       int not null references weekly_reports(id) on delete cascade,
+  kind            text not null check (kind in ('create_task', 'complete_task', 'log_work')),
+  title           text not null,                -- the task title, or the work log line
+  detail          text,                         -- task description
+  reason          text,                         -- the line in the report it came from
+  client_id       int references clients(id) on delete set null,
+  task_id         int references tasks(id) on delete set null,     -- complete_task: the task to finish
+  assignee_id     int references users(id) on delete set null,
+  due_on          date,
+  priority        text not null default 'normal' check (priority in ('low', 'normal', 'high', 'urgent')),
+  status          text not null default 'pending' check (status in ('pending', 'applied', 'dismissed')),
+  result_task_id  int references tasks(id) on delete set null,     -- create_task: the task it made
+  decided_by      int references users(id) on delete set null,
+  decided_at      timestamptz,
+  created_at      timestamptz not null default now()
+);
+create index if not exists report_suggestions_report on report_suggestions (report_id, id);

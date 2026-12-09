@@ -58,3 +58,6 @@ export const IconWiki = () => (
 export const IconSearch = () => (
   <svg {...base}><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /></svg>
 );
+export const IconWeekly = () => (
+  <svg {...base}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h8M8 17h5" /></svg>
+);

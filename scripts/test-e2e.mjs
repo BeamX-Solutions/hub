@@ -46,6 +46,7 @@ async function newAdmin(label) {
 // { id, email, files: { [attachmentId]: base64 } }), which the app then fetches like the real thing.
 let mode = 'up';
 const received = new Map();
+let claudeNext = null, claudeLast = null;
 const site = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/set') { mode = u.searchParams.get('mode') ?? 'up'; res.end(mode); return; }
@@ -66,6 +67,24 @@ const site = http.createServer(async (req, res) => {
     const b64 = m && received.get(m[1])?.files[m[2]];
     if (b64) { res.writeHead(200, { 'content-type': 'application/octet-stream' }); res.end(Buffer.from(b64, 'base64')); return; }
     return json(404, { message: 'not found' });
+  }
+  // It also plays the Claude API for the weekly-report tests: POST /anthropic/next sets the next answer
+  // ({ status, json } for an error, or { text } for a reply), GET /anthropic/last returns the last request the app sent.
+  if (u.pathname.startsWith('/anthropic/')) {
+    const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
+    let body = ''; for await (const c of req) body += c;
+    if (u.pathname === '/anthropic/next') { claudeNext = JSON.parse(body); return json(200, { ok: true }); }
+    if (u.pathname === '/anthropic/last') return json(200, claudeLast ?? {});
+    if (u.pathname === '/anthropic/v1/messages' && req.method === 'POST') {
+      if (req.headers['x-api-key'] !== 'e2e-anthropic-key' && req.headers.authorization !== 'Bearer e2e-anthropic-key') return json(401, { type: 'error', error: { type: 'authentication_error', message: 'bad key' } });
+      claudeLast = { headers: { beta: req.headers['anthropic-beta'] ?? '' }, body: JSON.parse(body) };
+      const next = claudeNext ?? { text: '{"suggestions":[]}' };
+      claudeNext = null;
+      if (next.status) return json(next.status, next.json ?? { type: 'error', error: { type: 'invalid_request_error', message: 'test error' } });
+      return json(200, { id: 'msg_e2e', type: 'message', role: 'assistant', model: claudeLast.body.model, content: [{ type: 'text', text: next.text }],
+        stop_reason: next.stop_reason ?? 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } });
+    }
+    return json(404, { type: 'error', error: { type: 'not_found_error', message: 'not found' } });
   }
   if (mode === 'down') { res.writeHead(503); res.end('Service unavailable'); return; }
   res.writeHead(200, { 'content-type': 'text/html' });
@@ -91,6 +110,8 @@ const env = {
   RESEND_API_KEY: '', EMAIL_FROM: '', TEAM_ALERT_EMAILS: '',
   SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '',
   UPTIME_TEST_HOST: `127.0.0.1:${SITE_PORT}`,
+  // Weekly-report suggestions on, with the Claude API played by the fake website.
+  ANTHROPIC_API_KEY: 'e2e-anthropic-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${SITE_PORT}/anthropic`,
   HUB_E2E: '1',
 };
 const app = spawn(process.execPath, [path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(APP_PORT)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });

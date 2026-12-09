@@ -1,5 +1,5 @@
 import { Brand } from './Brand';
-import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconRenewals, IconReport, IconRequests, IconSearch, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWiki } from './icons';
+import { IconCalendar, IconClients, IconDashboard, IconInvoice, IconRenewals, IconReport, IconRequests, IconSearch, IconSettings, IconTasks, IconTime, IconUptime, IconVault, IconWeekly, IconWiki } from './icons';
 import { NavLink } from './NavLink';
 import { NavMenu } from './NavMenu';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -20,7 +20,9 @@ export async function TeamShell({ me, children }: { me: Session; children: React
               and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
            exists (select 1 from time_timers where user_id = ${me.id}) as timer_running,
            (select count(*)::int from monitors where status = 'down' and paused_at is null) as sites_down,
-           (select count(*)::int from app_errors where resolved_at is null) as open_errors`;
+           (select count(*)::int from app_errors where resolved_at is null) as open_errors,
+           not exists (select 1 from weekly_reports where user_id = ${me.id}
+              and week_of = date_trunc('week', now() at time zone 'Africa/Lagos')::date) as weekly_due`;
   const timeOn = await timeTrackingOn();
   return (
     <div className="shell">
@@ -45,6 +47,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           <NavLink href="/team/uptime"><span className="nav-link__label"><IconUptime />Uptime</span>{counts.sites_down > 0 && <span className="nav-link__count nav-link__count--bad" title="Sites down">{counts.sites_down}</span>}</NavLink>
 
           <div className="nav-section">Team</div>
+          <NavLink href="/team/weekly"><span className="nav-link__label"><IconWeekly />Weekly reports</span>{counts.weekly_due && <span className="nav-link__live nav-link__live--due" title="You have not written this week's report" />}</NavLink>
           <NavLink href="/team/vault"><span className="nav-link__label"><IconVault />Vault</span></NavLink>
           <NavLink href="/team/wiki"><span className="nav-link__label"><IconWiki />Wiki</span></NavLink>
           {me.isAdmin && (

@@ -941,3 +941,12 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
   .client-activity__log { position: static; border-right: 0; border-bottom: 1px solid var(--border); }
 }
 @media print { .client-grid { display: block; } }
+
+/* ---- Weekly reports ---- */
+.form--tight { gap: 8px; }
+.suggestions > li { padding-top: 14px; padding-bottom: 14px; }
+.suggestion input, .suggestion select { font-size: 13.5px; }
+.suggestion__reason { font-style: italic; margin: 0; }
+.weekly-grid { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+@media (max-width: 960px) { .weekly-grid { grid-template-columns: 1fr; } }
+.nav-link__live--due { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }

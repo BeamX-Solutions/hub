@@ -3,8 +3,9 @@ import { safeEqual } from '@/lib/session';
 import { createDueInvoices } from '@/lib/plans';
 import { createDueTasks } from '@/lib/recurring';
 import { remindAboutReports, sendDueReminders } from '@/lib/renewals';
+import { remindAboutWeeklyReports } from '@/lib/weekly';
 
-// Daily jobs: renewal reminders, the monthly reports email (on the 1st), recurring tasks and plan invoices. Vercel Cron calls this (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
+// Daily jobs: renewal reminders, the monthly reports email (on the 1st), recurring tasks, plan invoices and the Monday weekly-report reminder. Vercel Cron calls this (vercel.json) with "Authorization: Bearer <CRON_SECRET>".
 // Without CRON_SECRET set, it refuses every call, so nobody else can trigger emails.
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,8 @@ export async function GET(req: Request) {
     const reportsReminder = await remindAboutReports();
     const recurring = await createDueTasks();
     const plans = await createDueInvoices();
-    return NextResponse.json({ ok: true, ...result, reportsReminder, recurringTasks: recurring.created.length, planInvoices: plans.created.length });
+    const weeklyReminders = await remindAboutWeeklyReports();
+    return NextResponse.json({ ok: true, ...result, reportsReminder, recurringTasks: recurring.created.length, planInvoices: plans.created.length, weeklyReminders });
   } catch (e) {
     console.error('renewal reminders failed', e);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });

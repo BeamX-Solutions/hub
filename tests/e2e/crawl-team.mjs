@@ -21,7 +21,7 @@ r = await get('/two-factor/setup');
 const key = r.html.match(/secret-key[^"]*">([A-Z2-7 ]+)</)[1].replace(/ /g, '');
 await submit('/two-factor/setup', r.html, 'name="d1"', { code: totp(key) });
 
-const pages = ['/team', '/team/requests', '/team/requests?view=all', '/team/requests/new', '/team/tasks', '/team/tasks/new', '/team/clients', '/team/clients/new',
+const pages = ['/team', '/team/requests', '/team/requests?view=all', '/team/requests/new', '/team/tasks', '/team/tasks/new', '/team/weekly', '/team/weekly/new', '/team/clients', '/team/clients/new',
   '/team/renewals', '/team/renewals/new', '/team/vault', '/team/vault/new', '/team/vault/log', '/team/people', '/team/errors', '/team/errors?view=fixed', '/team/invoices', '/team/invoices/new', '/team/invoices/plans', '/team/invoices/plans/new', '/team/tasks/recurring', '/team/tasks/recurring/new', '/team/calendar', '/team/time', '/team/time/report', '/team/settings', '/team/reports', '/team/uptime', '/team/uptime/new', '/team/wiki', '/team/wiki/new', '/team/wiki/new?template=sop', '/team/reports/1/'+new Date().toISOString().slice(0,7), '/account', '/nope-404'];
 // one detail page of each kind, picked from the list pages
 for (const [list, re] of [['/team/requests?view=all', /href="(\/team\/requests\/\d+)"/], ['/team/tasks', /href="(\/team\/tasks\/\d+)"/], ['/team/clients', /href="(\/team\/clients\/\d+)"/], ['/team/vault', /href="(\/team\/vault\/\d+)"/], ['/team/renewals', /href="(\/team\/renewals\/\d+)"/]]) {
