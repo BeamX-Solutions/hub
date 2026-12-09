@@ -29,7 +29,8 @@ export type Session = {
 export async function getSession(): Promise<Session | null> {
   const t = await readSession((await cookies()).get(SESSION_COOKIE)?.value);
   if (!t) return null;
-  const u = await getUser(t.uid).catch(() => null);
+  // A database error is thrown, not treated as signed out: otherwise an outage looks like being logged out.
+  const u = await getUser(t.uid);
   if (!u || !u.active || u.session_epoch !== t.epoch || u.kind !== t.kind) return null;
   // Staff must have two-step sign-in. Without it there is no session; signing in leads to setup.
   if (u.kind === 'staff' && !u.totp_enabled) return null;

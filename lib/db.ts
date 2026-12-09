@@ -19,9 +19,15 @@ export function db() {
     globalThis.__hubSql = postgres(url, {
       prepare: false, // keeps working behind any pooler; cheap for Hub's queries
       ssl: local ? false : 'require',
+      // Each Vercel instance is a separate pool, and Supabase's session pooler allows only 15 clients in all.
+      // At 5 per instance, three warm instances (e.g. old and new versions during a deploy) used them all up
+      // and every request failed. Two per instance is plenty: postgres.js pipelines queries on a connection.
+      // Idle connections close after 5 s and none lives past 5 minutes, so frozen instances give them back.
       // The local PGlite server (npm run db:local) can only handle one connection at a time.
-      max: Number(process.env.DB_MAX_CONNECTIONS) || 5,
-      idle_timeout: 20,
+      max: Number(process.env.DB_MAX_CONNECTIONS) || 2,
+      idle_timeout: 5,
+      max_lifetime: 300,
+      connect_timeout: 10,
     });
   }
   return globalThis.__hubSql;
