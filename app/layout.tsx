@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Montserrat } from 'next/font/google';
+import localFont from 'next/font/local';
 import { cookies } from 'next/headers';
 import { THEME_COOKIE } from '@/lib/theme';
 import './globals.css';
 
-// Self-hosted by Next at build time: no request to Google when people use Hub.
-const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
+// Montserrat ships with the app (variable weight, Latin; SIL Open Font License in app/fonts) so builds don't fetch from Google.
+const montserrat = localFont({ src: './fonts/Montserrat-latin-variable.woff2', weight: '100 900', style: 'normal', variable: '--font-sans', display: 'swap' });
 
 export const metadata: Metadata = {
   title: { default: 'Hub', template: '%s · Hub' },
