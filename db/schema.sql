@@ -642,3 +642,21 @@ create index if not exists calendar_events_day on calendar_events (day);
 -- Only a SHA-256 hash of the token is kept; the link is shown once when made. Null = no feed.
 alter table users add column if not exists calendar_token_hash text;
 create unique index if not exists users_calendar_token on users (calendar_token_hash) where calendar_token_hash is not null;
+
+-- ---- Vault access ----
+-- Admins see every login. Other staff see a login when it is shared with everyone on the team (the default, and
+-- what every login made before this was), or when an admin has ticked them in credential_access.
+alter table credentials add column if not exists everyone boolean not null default true;
+create table if not exists credential_access (
+  credential_id  int not null references credentials(id) on delete cascade,
+  user_id        int not null references users(id) on delete cascade,
+  granted_by     int references users(id) on delete set null,
+  created_at     timestamptz not null default now(),
+  primary key (credential_id, user_id)
+);
+create index if not exists credential_access_user on credential_access (user_id);
+alter table credential_access enable row level security;
+-- Changing who can see a login is written to the access log too.
+alter table credential_events drop constraint if exists credential_events_action_check;
+alter table credential_events add constraint credential_events_action_check
+  check (action in ('reveal_password', 'reveal_notes', 'view_code', 'created', 'updated', 'archived', 'restored', 'deleted', 'access_changed'));

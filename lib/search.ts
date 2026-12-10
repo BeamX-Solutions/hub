@@ -1,6 +1,7 @@
 import 'server-only';
 import { db } from './db';
 import { searchPages } from './wiki';
+import { canSee, type Viewer } from './vault';
 
 // One search across the team side: requests (and their messages, internal notes included), tasks, clients, people,
 // projects, invoices, renewals, uptime monitors, Vault logins and the wiki. Staff only: callers check the session.
@@ -21,7 +22,7 @@ export function snippet(text: string | null | undefined, term: string, before = 
   return `${from > 0 ? '…' : ''}${text.slice(from, to).replace(/\s+/g, ' ').trim()}${to < text.length ? '…' : ''}`;
 }
 
-export async function searchEverything(q: string): Promise<{ term: string; groups: Group[] }> {
+export async function searchEverything(q: string, viewer: Viewer): Promise<{ term: string; groups: Group[] }> {
   const term = q.trim().replace(/\s+/g, ' ').slice(0, 100);
   if (term.length < 2 && !/^\d+$/.test(term)) return { term, groups: [] };
   const like = `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -79,7 +80,7 @@ export async function searchEverything(q: string): Promise<{ term: string; group
     sql<{ id: number; label: string; url: string | null; username: string | null; client_name: string | null }[]>`
       select v.id, v.label, v.url, v.username, c.name as client_name
       from credentials v left join clients c on c.id = v.client_id
-      where v.archived_at is null and (v.label ilike ${like} or v.url ilike ${like} or v.username ilike ${like})
+      where v.archived_at is null and ${canSee(sql, viewer, 'v')} and (v.label ilike ${like} or v.url ilike ${like} or v.username ilike ${like})
       order by lower(v.label) limit ${take}`,
     searchPages(term),
   ]);

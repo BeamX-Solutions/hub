@@ -8,11 +8,11 @@ import { eventLabel, listEvents } from '@/lib/vault';
 export const metadata = { title: 'Vault access log' };
 
 export default async function VaultLogPage({ searchParams }: { searchParams: Promise<{ client?: string }> }) {
-  await adminPage();
+  const me = await adminPage();
   const { client } = await searchParams;
   const internal = client === 'internal';
   const clientId = !internal && /^\d+$/.test(client ?? '') ? Number(client) : null;
-  const [events, clients] = await Promise.all([listEvents({ clientId, internal, limit: 300 }), clientOptions()]);
+  const [events, clients] = await Promise.all([listEvents(me, { clientId, internal, limit: 300 }), clientOptions()]);
   return (
     <>
       <PageHead title="Access log" crumbs={<Link href="/team/vault">Vault</Link>} sub="Every reveal and change in the vault: who did it, and when. Admins only." />

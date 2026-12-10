@@ -21,7 +21,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
   const q = sp.q?.trim().slice(0, 100) || null;
 
   const [rows, clients] = await Promise.all([
-    listCredentials({ clientId, internal, category, q, archived }),
+    listCredentials(me, { clientId, internal, category, q, archived }),
     clientOptions(),
   ]);
   const filtered = !!(q || clientId || internal || category);
@@ -78,6 +78,7 @@ export default async function VaultPage({ searchParams }: { searchParams: Promis
                   <tr key={c.id}>
                     <td>
                       <Link href={`/team/vault/${c.id}`} className="item-title">{c.label}</Link>
+                      {!c.everyone && <span className="badge badge--amber" style={{ marginLeft: 6 }} title="Not shared with the whole team">{c.access_count ? `Admins + ${c.access_count}` : 'Admins only'}</span>}
                       {(c.username || c.url) && <div className="small faint">{c.username ?? host(c.url!)}</div>}
                     </td>
                     <td>

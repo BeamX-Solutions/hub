@@ -6,8 +6,9 @@ import { CopyButton, Reveal } from '@/components/VaultReveal';
 import { staffPage } from '@/lib/auth';
 import { clientOptions } from '@/lib/clients';
 import { fmtDateTime, timeAgo } from '@/lib/format';
-import { categoryShort, categoryTone, eventLabel, getCredential, listEvents, projectOptions } from '@/lib/vault';
-import { manageCredential } from '../actions';
+import { listStaff } from '@/lib/users';
+import { accessList, categoryShort, categoryTone, eventLabel, getCredential, listEvents, projectOptions } from '@/lib/vault';
+import { manageCredential, setCredentialAccess } from '../actions';
 import { CredentialForm } from '../CredentialForm';
 
 export const metadata = { title: 'Login' };
@@ -17,14 +18,16 @@ export default async function CredentialPage({ params, searchParams }: {
 }) {
   const me = await staffPage();
   const id = Number((await params).id);
-  const c = Number.isInteger(id) && id > 0 ? await getCredential(id) : null;
+  const c = Number.isInteger(id) && id > 0 ? await getCredential(id, me) : null;
   if (!c) notFound();
   const { saved } = await searchParams;
-  const [reveals, history, clients, projects] = await Promise.all([
-    listEvents({ credentialId: c.id, revealsOnly: true, limit: 10 }),
-    listEvents({ credentialId: c.id, limit: 50 }),
+  const [reveals, history, clients, projects, staff, ticked] = await Promise.all([
+    listEvents(me, { credentialId: c.id, revealsOnly: true, limit: 10 }),
+    listEvents(me, { credentialId: c.id, limit: 50 }),
     clientOptions(), projectOptions(),
+    me.isAdmin ? listStaff() : Promise.resolve([]), accessList(c.id),
   ]);
+  const others = staff.filter((u) => u.active && u.role !== 'admin');
   const account = c.client_name ?? 'BeamX (our own account)';
 
   return (
@@ -89,6 +92,35 @@ export default async function CredentialPage({ params, searchParams }: {
               ))}
             </ul>
           )}
+        </div>
+
+        <div className="card">
+          <div className="card__head">
+            <h2>Who can see it</h2>
+            <span className="small faint">{c.everyone ? 'Everyone on the team' : c.access_count ? `Admins and ${c.access_count} other${c.access_count === 1 ? '' : 's'}` : 'Admins only'}</span>
+          </div>
+          <div className="card__body">
+            {!me.isAdmin ? (
+              <p className="small muted" style={{ margin: 0 }}>
+                {c.everyone ? 'Everyone on the team can see this login.' : 'This login is shared with you and the admins only.'} Admins decide who can see each login.
+              </p>
+            ) : (
+              <ActionForm action={setCredentialAccess} reset={false} className="form">
+                <input type="hidden" name="id" value={c.id} />
+                <label className="check"><input type="radio" name="everyone" value="yes" defaultChecked={c.everyone} /> Everyone on the team</label>
+                <label className="check"><input type="radio" name="everyone" value="no" defaultChecked={!c.everyone} /> Only admins and the people ticked below</label>
+                {others.length === 0 ? <p className="small faint" style={{ margin: 0 }}>Everyone else on the team is an admin, and admins see every login.</p> : (
+                  <fieldset className="access-people">
+                    <legend className="small muted">People who aren&apos;t admins (used when &quot;Only admins and the people ticked&quot; is chosen)</legend>
+                    {others.map((u) => (
+                      <label key={u.id} className="check small"><input type="checkbox" name="people" value={u.id} defaultChecked={ticked.includes(u.id)} /> {u.name}</label>
+                    ))}
+                  </fieldset>
+                )}
+                <div><SubmitButton className="btn btn--sm" pending="Saving…">Save who can see it</SubmitButton></div>
+              </ActionForm>
+            )}
+          </div>
         </div>
 
         <details className="card disclosure-card">

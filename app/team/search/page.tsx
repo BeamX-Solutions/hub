@@ -7,9 +7,9 @@ export const metadata = { title: 'Search' };
 
 /** One search across requests, tasks, clients, people, projects, invoices, renewals, uptime, the Vault and the wiki. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  await staffPage();
+  const me = await staffPage();
   const q = (await searchParams).q ?? '';
-  const { term, groups } = await searchEverything(q);
+  const { term, groups } = await searchEverything(q, me);
   const total = groups.reduce((n, g) => n + g.hits.length, 0);
 
   return (

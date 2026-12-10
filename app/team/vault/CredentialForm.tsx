@@ -87,6 +87,11 @@ export function CredentialForm({ credential, clients, projects, defaultClientId 
         />
         {editing && c.has_notes && <label className="check small"><input type="checkbox" name="removeNotes" /> Remove the saved notes</label>}
       </div>
+      {!editing && (
+        <label className="check small">
+          <input type="checkbox" name="restricted" /> Only admins and me can see it (an admin can share it with more people afterwards)
+        </label>
+      )}
       <div><SubmitButton pending="Saving…">{editing ? 'Save changes' : 'Add login'}</SubmitButton></div>
     </ActionForm>
   );

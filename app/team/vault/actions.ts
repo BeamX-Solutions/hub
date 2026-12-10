@@ -6,9 +6,10 @@ import { requireStaff } from '@/lib/auth';
 import { getClient, getProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { parseTotpKey } from '@/lib/totp';
+import { listStaff } from '@/lib/users';
 import { firstError, v } from '@/lib/validation';
 import {
-  CATEGORIES, createCredential, deleteCredential, getCredential, revealSecret, setArchived, updateCredential,
+  CATEGORIES, createCredential, deleteCredential, getCredential, revealSecret, setAccess, setArchived, updateCredential,
   type RevealKind, type SecretInput,
 } from '@/lib/vault';
 
@@ -23,7 +24,7 @@ const fields = z.object({
 export async function saveCredential(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
   const id = intOrNull(form, 'id');
-  const existing = id ? await getCredential(id) : null;
+  const existing = id ? await getCredential(id, me) : null;
   if (id && !existing) return fail('That login no longer exists.');
 
   const parsed = fields.safeParse({
@@ -64,7 +65,7 @@ export async function saveCredential(_prev: FormState, form: FormData): Promise<
   let savedId = id;
   try {
     if (existing && id) await updateCredential(id, input, s, me.id);
-    else savedId = await createCredential(input, s, me.id);
+    else savedId = await createCredential(input, s, me.id, form.get('restricted') !== 'on');
   } catch (e) {
     console.error('save credential failed', e);
     return fail('Could not save. Please try again.');
@@ -82,7 +83,7 @@ export async function revealCredential(_prev: FormState, form: FormData): Promis
   const kind = String(form.get('kind')) as RevealKind;
   if (!id || !KINDS.includes(kind)) return fail('Nothing to reveal.');
   try {
-    const r = await revealSecret(id, kind, me.id);
+    const r = await revealSecret(id, kind, me);
     if (!r) return fail(kind === 'code' ? 'This login has no 2FA key saved.' : `This login has no ${kind} saved.`);
     revalidatePath(`/team/vault/${id}`);
     return success('', { reveal: r });
@@ -96,7 +97,7 @@ export async function revealCredential(_prev: FormState, form: FormData): Promis
 export async function manageCredential(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
   const id = intOrNull(form, 'id');
-  const c = id ? await getCredential(id) : null;
+  const c = id ? await getCredential(id, me) : null;
   if (!id || !c) return fail('That login no longer exists.');
   switch (String(form.get('op'))) {
     case 'archive':
@@ -117,4 +118,23 @@ export async function manageCredential(_prev: FormState, form: FormData): Promis
   revalidatePath('/team/vault');
   revalidatePath(`/team/vault/${id}`);
   return success(c.archived_at ? `${c.label} is back in the vault.` : `${c.label} is archived. Find it under "Archived".`);
+}
+
+/** Admins only: share a login with everyone on the team, or only with admins and the people ticked. */
+export async function setCredentialAccess(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  if (!me.isAdmin) return fail('Only admins can change who sees a login.');
+  const id = intOrNull(form, 'id');
+  const c = id ? await getCredential(id, me) : null;
+  if (!id || !c) return fail('That login no longer exists.');
+  const everyone = form.get('everyone') === 'yes';
+  // Only active team members who aren't admins (admins see everything anyway).
+  const allowed = new Set((await listStaff()).filter((u) => u.active && u.role !== 'admin').map((u) => u.id));
+  const picked = [...new Set(form.getAll('people').map(Number))].filter((n) => allowed.has(n));
+  await setAccess(id, everyone, picked, me.id);
+  revalidatePath('/team/vault');
+  revalidatePath(`/team/vault/${id}`);
+  return success(everyone ? 'Everyone on the team can see this login.'
+    : picked.length ? `Only admins and ${picked.length === 1 ? '1 other person' : `${picked.length} other people`} can see this login.`
+    : 'Only admins can see this login.');
 }

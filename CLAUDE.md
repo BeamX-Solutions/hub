@@ -25,6 +25,7 @@ How to run and deploy: see README.md.
 - Client-side reads and writes must be scoped by `session.clientId` in the SQL itself (e.g. `getRequestForClient`). Never trust ids from the form.
 - Internal comments (`request_comments.internal`) and `clients.notes` / `projects.notes` are never shown to clients. Only `activity.client_visible` entries appear in the client's work log.
 - Access changes (pause, role, password) bump `users.session_epoch` to sign the person out everywhere.
+- Vault logins: admins see all; other staff only logins with `credentials.everyone` or a `credential_access` row for them. Every read goes through `canSee()` in `lib/vault.ts` (list, page, reveal, search, counts, access log), so pass the session as the viewer. Only admins change access.
 
 ## Local development
 - `npm run db:local` starts PGlite on port 5433 (data in `.local-db/`, which is gitignored and safe to delete). It needs `DB_MAX_CONNECTIONS=1` in `.env.local` because the PGlite socket server mixes up concurrent connections.
@@ -53,6 +54,7 @@ How to run and deploy: see README.md.
   - Calendar events that aren't tasks (`calendar_events`, `lib/events.ts`, `/team/calendar/new`).
   - A private iCalendar feed per person (`/api/calendar/<token>`, only a SHA-256 hash of the token is stored in `users.calendar_token_hash`) for Zoho, Google or Outlook.
   - The e2e runner serves the app log at `<fake site>/applog`, so tests can check the `[email skipped: …]` lines (`emailLog()` in `tests/e2e/_helpers.mjs`).
+  - Vault access per login (2026-12-10): "Everyone on the team" (the default; existing logins kept it) or only admins plus the people an admin ticks. Staff can add a login only admins and they can see. Access changes are in the access log.
   - A ClickUp sync was discussed but is on hold until the team asks for it.
 
 ## Naming

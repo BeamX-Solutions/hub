@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { staffPage } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { ClientLogo } from '@/components/ClientLogo';
@@ -60,13 +61,14 @@ function ProjectFields({ p }: { p?: Project }) {
 }
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const me = await staffPage();
   const id = Number((await params).id);
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
   const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id, me), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id),
   ]);
 
   const recent = activity.slice(0, 10);

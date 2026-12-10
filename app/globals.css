@@ -1099,3 +1099,6 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 .doc-editor__page ul[data-type='taskList'] li > div { flex: 1; min-width: 0; }
 .doc-editor__page ul[data-type='taskList'] li[data-checked='true'] > div { color: var(--muted); text-decoration: line-through; }
 .doc-page .md-pre { margin: 0 0 12px; }
+
+.access-people { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; margin: 0; }
+.access-people legend { padding: 0 4px; }
