@@ -32,10 +32,10 @@ export async function calendarEvents(from: string, to: string, f: { kinds: Calen
   }
   if (f.kinds.includes('task')) {
     parts.push(sql<CalendarEvent[]>`
-      select 'task' as kind, t.id, t.due_on::text as day, t.title, c.name as client_name, u.name as detail,
+      select 'task' as kind, t.id, t.due_on::text as day, t.title, c.name as client_name, (select string_agg(u.name, ', ' order by u.id <> t.assignee_id, u.name) from task_assignees ta join users u on u.id = ta.user_id where ta.task_id = t.id) as detail,
              t.status, (t.status <> 'done' and t.due_on < ${today}) as late, null as start_time, null as end_time
-      from tasks t left join clients c on c.id = t.client_id left join users u on u.id = t.assignee_id
-      where t.due_on between ${from} and ${to} ${f.userId ? sql`and t.assignee_id = ${f.userId}` : sql``}`);
+      from tasks t left join clients c on c.id = t.client_id
+      where t.due_on between ${from} and ${to} ${f.userId ? sql`and exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.user_id = ${f.userId})` : sql``}`);
   }
   if (f.kinds.includes('renewal')) {
     parts.push(sql<CalendarEvent[]>`

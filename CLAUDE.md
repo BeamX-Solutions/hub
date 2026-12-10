@@ -55,6 +55,7 @@ How to run and deploy: see README.md.
   - A private iCalendar feed per person (`/api/calendar/<token>`, only a SHA-256 hash of the token is stored in `users.calendar_token_hash`) for Zoho, Google or Outlook.
   - The e2e runner serves the app log at `<fake site>/applog`, so tests can check the `[email skipped: …]` lines (`emailLog()` in `tests/e2e/_helpers.mjs`).
   - Vault access per login (2026-12-10): "Everyone on the team" (the default; existing logins kept it) or only admins plus the people an admin ticks. Staff can add a login only admins and they can see. Access changes are in the access log.
+  - Several people per task (2026-12-10): `task_assignees` holds everyone; `tasks.assignee_id` mirrors the first person (kept in step by `setAssignees()` in `lib/tasks.ts`, so write assignees only through it, or add the `task_assignees` row yourself as `lib/recurring.ts` does). Filters, "My tasks", the sidebar count, weekly drafts and the calendar feed look in `task_assignees`. Recurring tasks, tasks from requests and report suggestions still take one person.
   - A ClickUp sync was discussed but is on hold until the team asks for it.
 
 ## Naming

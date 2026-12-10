@@ -25,7 +25,7 @@ export function browser(base) {
       if (!form) throw new Error(`no form "${marker}" on ${p}`);
       const fd = new FormData();
       for (const m of form.matchAll(/<input[^>]*type="hidden"[^>]*>/g)) { const n = m[0].match(/name="([^"]*)"/)?.[1]; if (n) fd.append(n, un(m[0].match(/value="([^"]*)"/)?.[1] ?? '')); }
-      for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+      for (const [k, v] of Object.entries(fields)) { fd.delete(k); for (const x of [v].flat()) fd.append(k, x); }
       const r = await fetch(base + p, { method: 'POST', body: fd, headers: { cookie: cookie() }, redirect: 'manual' }); store(r);
       const t = await r.text(); return { status: r.status, html: un(t), loc: r.headers.get('location') ?? t.match(/NEXT_REDIRECT;[a-z]+;([^;]+);/)?.[1] ?? '' };
     },

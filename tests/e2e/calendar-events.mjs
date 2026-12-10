@@ -58,8 +58,10 @@ const [{ calendar_token_hash: stored }] = await sql`select calendar_token_hash f
 t.check('only a hash is stored', stored && !feed.includes(stored));
 
 const [myTask] = await sql`insert into tasks (title, status, priority, assignee_id, due_on, created_by) values (${`My feed task ${tag}`}, 'todo', 'normal', ${me.id}, ${today}, ${me.id}) returning id`;
+await sql`insert into task_assignees (task_id, user_id) values (${myTask.id}, ${me.id})`;
 const [other] = await sql`insert into users (email, name, kind, role) values (${`other-${tag}@example.test`}, 'Other Person', 'staff', 'staff') returning id`;
 const [theirTask] = await sql`insert into tasks (title, status, priority, assignee_id, due_on, created_by) values (${`Their feed task ${tag}`}, 'todo', 'normal', ${other.id}, ${today}, ${me.id}) returning id`;
+await sql`insert into task_assignees (task_id, user_id) values (${theirTask.id}, ${other.id})`;
 
 let res = await fetch(base + feedPath);
 let ics = await res.text();

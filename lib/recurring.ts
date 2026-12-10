@@ -103,6 +103,7 @@ export async function createDueTasks(onlyId?: number): Promise<{ created: string
         insert into tasks (title, description, status, priority, assignee_id, client_id, due_on, show_to_client, schedule_id)
         values (${s.title}, ${s.description}, 'todo', ${s.priority}, ${s.assignee_id}, ${s.client_id}, ${dueOn}, ${s.show_to_client}, ${s.id})
         on conflict (schedule_id, due_on) where schedule_id is not null do nothing returning id`;
+      if (task && s.assignee_id) await tx`insert into task_assignees (task_id, user_id) values (${task.id}, ${s.assignee_id}) on conflict do nothing`;
       let next = dueOn;
       do next = nextDate(next, s.frequency, s.anchor_day); while (minusDays(next, s.lead_days) <= today);
       await tx`update task_schedules set next_due = ${next}, last_created_on = ${today}, updated_at = now() where id = ${s.id}`;

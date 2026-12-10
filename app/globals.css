@@ -1102,3 +1102,5 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 
 .access-people { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; margin: 0; }
 .access-people legend { padding: 0 4px; }
+.avatars { display: inline-flex; }
+.avatars .avatar + .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface, #fff); }

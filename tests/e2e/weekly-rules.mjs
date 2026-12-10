@@ -19,6 +19,7 @@ const [finish] = await sql`insert into tasks (title, status, priority, assignee_
   values (${`Set up the staging server ${tag}`}, 'todo', 'normal', ${me.id}, ${acme.id}, ${me.id}) returning id`;
 const [onBoard] = await sql`insert into tasks (title, status, priority, assignee_id, created_by)
   values (${`Renew the SSL certificate ${tag}`}, 'in_progress', 'normal', ${me.id}, ${me.id}) returning id`;
+await sql`insert into task_assignees (task_id, user_id) values (${finish.id}, ${me.id}), (${onBoard.id}, ${me.id})`;
 
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
 const body = [
@@ -120,6 +121,7 @@ t.check('the edit page has the document editor, with the plain text box for brow
 // ---- a report pasted from Word: numbered section names, a client on its own line, sentences instead of bullets
 const [review] = await sql`insert into tasks (title, status, priority, assignee_id, created_by)
   values (${`Review the uptime alerts ${tag}`}, 'todo', 'normal', ${me.id}, ${me.id}) returning id`;
+await sql`insert into task_assignees (task_id, user_id) values (${review.id}, ${me.id})`;
 const wordBody = [
   'Weekly Report - 30 November', '', '1. Tasks', '', 'BeamX Hub',
   `Review the uptime alerts ${tag}: done, all fine.`, 'Built the invoicing system in the Zoho layout.', '',

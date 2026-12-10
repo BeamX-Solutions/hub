@@ -113,7 +113,7 @@ export async function draftFromHub(userId: number, weekOf: string): Promise<stri
     sql<{ title: string; client_name: string | null; due_on: Date | null; status: string }[]>`
       select t.title, c.name as client_name, t.due_on, t.status
       from tasks t left join clients c on c.id = t.client_id
-      where t.assignee_id = ${userId} and t.status <> 'done'
+      where exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.user_id = ${userId}) and t.status <> 'done'
       order by (t.due_on is null), t.due_on, t.created_at limit 40`,
   ]);
   if (!done.length && !open.length) return '';
@@ -235,7 +235,7 @@ async function taskFromReport(f: ReportTask, me: { id: number; name: string }, r
   const source = `From ${report.author_name}’s weekly report (${weekLabel(report.week_of).toLowerCase()}).`;
   const id = await createTask({
     title: f.title, description: [f.detail, source].filter(Boolean).join('\n\n'), status: 'todo', priority: f.priority,
-    assigneeId: f.assigneeId, clientId: f.clientId, requestId: null, dueOn: f.dueOn, showToClient: f.showToClient, createdBy: me.id,
+    assigneeIds: f.assigneeId ? [f.assigneeId] : [], clientId: f.clientId, requestId: null, dueOn: f.dueOn, showToClient: f.showToClient, createdBy: me.id,
   });
   if (f.assigneeId && f.assigneeId !== me.id) {
     await sendMail({

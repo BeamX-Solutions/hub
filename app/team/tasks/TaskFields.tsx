@@ -12,6 +12,7 @@ export function TaskFields({ task, staff, clients, requests, defaults = {} }: {
   requests: { id: number; title: string; client_name: string }[];
   defaults?: { clientId?: number; assigneeId?: number; status?: string };
 }) {
+  const assigned = task ? task.assignee_ids : defaults.assigneeId ? [defaults.assigneeId] : [];
   return (
     <>
       <div className="field">
@@ -40,14 +41,15 @@ export function TaskFields({ task, staff, clients, requests, defaults = {} }: {
           <input id="dueOn" name="dueOn" type="date" defaultValue={task?.due_on ? dayISO(task.due_on) : ''} />
         </div>
       </div>
-      <div className="fields3">
-        <div className="field">
-          <label htmlFor="assigneeId">Assigned to</label>
-          <select id="assigneeId" name="assigneeId" defaultValue={task?.assignee_id ?? defaults.assigneeId ?? ''}>
-            <option value="">Nobody yet</option>
-            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </div>
+      <fieldset className="access-people">
+        <legend className="small muted">Assigned to (tick everyone working on it)</legend>
+        {staff.map((s) => (
+          <label key={s.id} className="check small">
+            <input type="checkbox" name="assigneeIds" value={s.id} defaultChecked={assigned.includes(s.id)} /> {s.name}
+          </label>
+        ))}
+      </fieldset>
+      <div className="fields2">
         <div className="field">
           <label htmlFor="clientId">Client</label>
           <select id="clientId" name="clientId" defaultValue={task?.client_id ?? defaults.clientId ?? ''}>

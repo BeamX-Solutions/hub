@@ -151,7 +151,7 @@ export function sameWork(a: string, b: string): boolean {
   return short.split(' ').length >= 3 && ` ${long} `.includes(` ${short} `);
 }
 
-type OpenTask = { id: number; title: string; client_id: number | null; assignee_id: number | null };
+type OpenTask = { id: number; title: string; client_id: number | null; assignee_ids: number[] };
 type Decided = { kind: string; title: string; reason: string | null; task_id: number | null };
 
 /** The pure part: report lines in, suggestions out. */
@@ -164,7 +164,7 @@ export function rulesFor(
   const usedTasks = new Set(data.decided.filter((d) => d.kind === 'complete_task' && d.task_id).map((d) => d.task_id!));
   const seen: string[] = data.decided.filter((d) => d.kind === 'create_task').flatMap((d) => [d.title, d.reason ?? '']).filter(Boolean);
   // Prefer the author's own tasks (or nobody's) when a finished line could match more than one.
-  const mineFirst = [...data.tasks].sort((a, b) => Number(b.assignee_id === report.user_id || !b.assignee_id) - Number(a.assignee_id === report.user_id || !a.assignee_id));
+  const mineFirst = [...data.tasks].sort((a, b) => Number(b.assignee_ids.includes(report.user_id) || !b.assignee_ids.length) - Number(a.assignee_ids.includes(report.user_id) || !a.assignee_ids.length));
 
   // A line that is just a name ("Acme Bakery", "Acme Bakery website", "BeamX Hub"), not a task that mentions one.
   const names = [...data.clients.map((c) => key(c.name)), ...data.projects.map((p) => key(p.name))].filter((c) => c.length >= 3);
@@ -228,7 +228,9 @@ export function rulesFor(
 export async function suggestByRules(report: WeeklyReport): Promise<NewSuggestion[]> {
   const sql = db();
   const [tasks, clients, projects, decided] = await Promise.all([
-    sql<OpenTask[]>`select id, title, client_id, assignee_id from tasks where status <> 'done' order by id`,
+    sql<OpenTask[]>`select id, title, client_id,
+      coalesce((select array_agg(user_id) from task_assignees ta where ta.task_id = tasks.id), '{}') as assignee_ids
+      from tasks where status <> 'done' order by id`,
     sql<Named[]>`select id, name from clients where status <> 'archived' order by lower(name)`,
     sql<{ client_id: number; name: string }[]>`select client_id, name from projects where status = 'active'`,
     sql<Decided[]>`select kind, title, reason, task_id from report_suggestions where report_id = ${report.id} and status <> 'pending'`,

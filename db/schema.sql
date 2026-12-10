@@ -110,6 +110,18 @@ create index if not exists tasks_assignee on tasks (assignee_id, status);
 create index if not exists tasks_client on tasks (client_id);
 create index if not exists tasks_request on tasks (request_id);
 
+-- Everyone assigned to a task. tasks.assignee_id mirrors the first of them (kept for older code and the "Take it" check).
+create table if not exists task_assignees (
+  task_id     int not null references tasks(id) on delete cascade,
+  user_id     int not null references users(id) on delete cascade,
+  created_at  timestamptz not null default now(),
+  primary key (task_id, user_id)
+);
+create index if not exists task_assignees_user on task_assignees (user_id);
+insert into task_assignees (task_id, user_id)
+  select id, assignee_id from tasks where assignee_id is not null
+  on conflict do nothing;
+
 -- A timeline of what happened. client_visible entries form the client's "work done" log.
 create table if not exists activity (
   id              serial primary key,

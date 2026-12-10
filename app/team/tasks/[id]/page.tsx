@@ -28,8 +28,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const requests = task.request_id && !openRequests.some((r) => r.id === task.request_id)
     ? [{ id: task.request_id, title: task.request_title ?? 'Request', client_name: task.client_name ?? '' }, ...openRequests]
     : openRequests;
-  // Keep a paused assignee selectable so saving does not silently unassign them.
-  const staffOptions = staff.filter((s) => s.active || s.id === task.assignee_id);
+  // Keep paused assignees selectable so saving does not silently unassign them.
+  const staffOptions = staff.filter((s) => s.active || task.assignee_ids.includes(s.id));
 
   return (
     <div className="narrow-form">

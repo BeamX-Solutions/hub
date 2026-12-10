@@ -14,11 +14,11 @@ Stack: Next.js 15 (App Router, server actions), Postgres (Supabase in production
 | Sign-in | Email + password. People are invited by link (no passwords are shared). Forgot-password emails a one-time link. Pausing someone or changing their role signs them out everywhere. |
 | Roles | **Admin** (everything, including team members), **Staff** (requests, tasks, clients), **Client admin** (their company's requests, work log, and colleagues), **Client member** (requests and work log). |
 | Requests | Clients (or staff, on a client's behalf) open requests. Each has a conversation thread. Staff can add **internal notes** the client never sees. Statuses: New → Accepted → In progress → Awaiting client → Done / Declined. A client reply on "awaiting client" or a closed request hands it back to the team automatically. |
-| Tasks | A board (Backlog, To do, In progress, Review, Done) with assignee, due date, priority, client and request. Filter by person or client. Unassigned tasks can be taken with one click. Tasks can be internal (no client). |
+| Tasks | A board (Backlog, To do, In progress, Review, Done) with one or more assignees, due date, priority, client and request. Filter by person or client. Unassigned tasks can be taken with one click. Tasks can be internal (no client). |
 | Work log | Finishing a client task adds it to the client's work log (unless unticked). Staff can also log one-off work ("Renewed SSL") as visible or team-only. |
 | Clients | Contact details, internal notes, projects (URL, hosting, repo, notes), and portal users. Archiving a client blocks their sign-in. |
 | Dashboard | New requests, your tasks, overdue tasks, and recent activity. |
-| Email | New request and client reply → the team. Staff reply and status change → the client. Assignment → the assignee. Invites and resets. |
+| Email | New request and client reply → the team. Staff reply and status change → the client. Assignment → each person added to a task. Invites and resets. |
 
 Every client-side page and action is scoped to the signed-in user's own client in the database query itself, so one client can never see another's data.
 

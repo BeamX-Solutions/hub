@@ -8,8 +8,13 @@ export type Task = {
   description: string;
   status: TaskStatus;
   priority: Priority;
+  /** The first assignee (kept in step with assignee_ids[0]). */
   assignee_id: number | null;
+  /** Everyone assigned, first assignee first. */
+  assignee_ids: number[];
+  /** Their names, joined with commas, or null when nobody is assigned. */
   assignee_name: string | null;
+  assignee_names: string[];
   client_id: number | null;
   client_name: string | null;
   request_id: number | null;
@@ -26,10 +31,15 @@ export type Task = {
 };
 
 const select = (sql: ReturnType<typeof db>) => sql`
-  select t.*, a.name as assignee_name, c.name as client_name, r.title as request_title,
+  select t.*, coalesce(a.ids, '{}') as assignee_ids, coalesce(a.names, '{}') as assignee_names,
+         array_to_string(a.names, ', ') as assignee_name, c.name as client_name, r.title as request_title,
          cr.name as creator_name, cp.name as completer_name
   from tasks t
-  left join users a on a.id = t.assignee_id
+  left join lateral (
+    select array_agg(u.id order by u.id <> t.assignee_id, u.name) as ids,
+           array_agg(u.name order by u.id <> t.assignee_id, u.name) as names
+    from task_assignees ta join users u on u.id = ta.user_id where ta.task_id = t.id
+  ) a on true
   left join clients c on c.id = t.client_id
   left join requests r on r.id = t.request_id
   left join users cr on cr.id = t.created_by
@@ -51,7 +61,8 @@ export async function listTasks(f: TaskFilter = {}): Promise<Task[]> {
   const sql = db();
   return sql<Task[]>`${select(sql)}
     where (t.status <> 'done' or t.completed_at > now() - make_interval(days => ${f.doneDays ?? 14}))
-      ${f.assigneeId === 'none' ? sql`and t.assignee_id is null` : f.assigneeId ? sql`and t.assignee_id = ${f.assigneeId}` : sql``}
+      ${f.assigneeId === 'none' ? sql`and not exists (select 1 from task_assignees ta where ta.task_id = t.id)`
+        : f.assigneeId ? sql`and exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.user_id = ${f.assigneeId})` : sql``}
       ${f.clientId === 'internal' ? sql`and t.client_id is null` : f.clientId ? sql`and t.client_id = ${f.clientId}` : sql``}
     ${order(sql)}
     limit 500`;
@@ -73,32 +84,50 @@ export type TaskFields = {
   description: string;
   status: TaskStatus;
   priority: Priority;
-  assigneeId: number | null;
+  /** Everyone assigned, first assignee first. */
+  assigneeIds: number[];
   clientId: number | null;
   requestId: number | null;
   dueOn: string | null;
   showToClient: boolean;
 };
 
+type Sql = ReturnType<typeof db>;
+
+/** Replaces a task's assignees and keeps tasks.assignee_id pointing at the first of them. */
+export async function setAssignees(sql: Sql, taskId: number, userIds: number[]) {
+  const ids = [...new Set(userIds)];
+  await sql`delete from task_assignees where task_id = ${taskId} ${ids.length ? sql`and user_id <> all(${ids}::int[])` : sql``}`;
+  for (const u of ids) await sql`insert into task_assignees (task_id, user_id) values (${taskId}, ${u}) on conflict do nothing`;
+  await sql`update tasks set assignee_id = ${ids[0] ?? null} where id = ${taskId}`;
+}
+
 export async function createTask(t: TaskFields & { createdBy: number }): Promise<number> {
   const done = t.status === 'done';
-  const [row] = await db()`
-    insert into tasks (title, description, status, priority, assignee_id, client_id, request_id, due_on, show_to_client,
-                       created_by, completed_at, completed_by)
-    values (${t.title}, ${t.description}, ${t.status}, ${t.priority}, ${t.assigneeId}, ${t.clientId}, ${t.requestId},
-            ${t.dueOn}, ${t.showToClient}, ${t.createdBy}, ${done ? new Date() : null}, ${done ? t.createdBy : null})
-    returning id`;
-  return row.id;
+  return db().begin(async (tx) => {
+    const sql = tx as unknown as Sql;
+    const [row] = await sql`
+      insert into tasks (title, description, status, priority, client_id, request_id, due_on, show_to_client,
+                         created_by, completed_at, completed_by)
+      values (${t.title}, ${t.description}, ${t.status}, ${t.priority}, ${t.clientId}, ${t.requestId},
+              ${t.dueOn}, ${t.showToClient}, ${t.createdBy}, ${done ? new Date() : null}, ${done ? t.createdBy : null})
+      returning id`;
+    await setAssignees(sql, row.id, t.assigneeIds);
+    return row.id as number;
+  });
 }
 
 /** Returns true if this edit has just finished the task. */
 export async function updateTask(id: number, t: TaskFields, byUserId: number): Promise<boolean> {
-  const sql = db();
-  await sql`
-    update tasks set title = ${t.title}, description = ${t.description}, priority = ${t.priority},
-      assignee_id = ${t.assigneeId}, client_id = ${t.clientId}, request_id = ${t.requestId}, due_on = ${t.dueOn},
-      show_to_client = ${t.showToClient}, updated_at = now()
-    where id = ${id}`;
+  await db().begin(async (tx) => {
+    const sql = tx as unknown as Sql;
+    await sql`
+      update tasks set title = ${t.title}, description = ${t.description}, priority = ${t.priority},
+        client_id = ${t.clientId}, request_id = ${t.requestId}, due_on = ${t.dueOn},
+        show_to_client = ${t.showToClient}, updated_at = now()
+      where id = ${id}`;
+    await setAssignees(sql, id, t.assigneeIds);
+  });
   return setTaskStatus(id, t.status, byUserId);
 }
 

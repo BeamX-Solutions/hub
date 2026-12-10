@@ -42,8 +42,9 @@ export async function searchEverything(q: string, viewer: Viewer): Promise<{ ter
       where r.id = ${num} or r.title ilike ${like} or r.body ilike ${like} or m.body is not null
       order by (r.id = ${num}) desc, (r.title ilike ${like}) desc, r.updated_at desc limit ${take}`,
     sql<{ id: number; title: string; status: string; client_name: string | null; description: string; assignee_name: string | null }[]>`
-      select t.id, t.title, t.status, c.name as client_name, t.description, u.name as assignee_name
-      from tasks t left join clients c on c.id = t.client_id left join users u on u.id = t.assignee_id
+      select t.id, t.title, t.status, c.name as client_name, t.description,
+             (select string_agg(u.name, ', ' order by u.id <> t.assignee_id, u.name) from task_assignees ta join users u on u.id = ta.user_id where ta.task_id = t.id) as assignee_name
+      from tasks t left join clients c on c.id = t.client_id
       where t.id = ${num} or t.title ilike ${like} or t.description ilike ${like}
       order by (t.id = ${num}) desc, (t.status = 'done'), (t.title ilike ${like}) desc, t.updated_at desc limit ${take}`,
     sql<{ id: number; name: string; status: string; contact_name: string | null; contact_email: string | null; website: string | null }[]>`

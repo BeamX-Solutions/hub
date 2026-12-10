@@ -119,7 +119,7 @@ export default async function TeamRequestPage({ params, searchParams }: { params
                     <span className="checklist__dot" aria-hidden />
                     <Link href={`/team/tasks/${t.id}`} className="grow">{t.title}</Link>
                     {t.status !== 'done' && t.due_on && <DueDate due={t.due_on} />}
-                    <Avatar name={t.assignee_name} />
+                    {t.assignee_names.length ? <span className="avatars">{t.assignee_names.map((n) => <Avatar key={n} name={n} />)}</span> : <Avatar name={null} />}
                   </li>
                 ))}
               </ul>

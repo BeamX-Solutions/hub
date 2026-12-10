@@ -16,7 +16,7 @@ const Count = ({ n, title }: { n: number; title: string }) => (n > 0 ? <span cla
 export async function TeamShell({ me, children }: { me: Session; children: React.ReactNode }) {
   const [counts] = await db()`
     select (select count(*)::int from requests where status = 'new') as new_requests,
-           (select count(*)::int from tasks where assignee_id = ${me.id} and status not in ('done', 'backlog')) as my_tasks,
+           (select count(*)::int from tasks t join task_assignees ta on ta.task_id = t.id where ta.user_id = ${me.id} and t.status not in ('done', 'backlog')) as my_tasks,
            (select count(*)::int from renewals where stopped_at is null
               and expires_on - (now() at time zone 'Africa/Lagos')::date <= 14) as renewals_due,
            exists (select 1 from time_timers where user_id = ${me.id}) as timer_running,

@@ -75,7 +75,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                         {TASK_STATUSES.map((st) => <option key={st} value={st}>{taskStatusLabel[st]}</option>)}
                       </AutoSubmitSelect>
                     </QuickForm>
-                    {t.assignee_id ? <Avatar name={t.assignee_name} /> : (
+                    {t.assignee_names.length ? <span className="avatars">{t.assignee_names.map((n) => <Avatar key={n} name={n} />)}</span> : (
                       <QuickForm action={takeTask}>
                         <input type="hidden" name="id" value={t.id} />
                         <SubmitButton className="btn btn--ghost btn--sm">Take it</SubmitButton>
