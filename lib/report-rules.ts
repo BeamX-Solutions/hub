@@ -30,7 +30,16 @@ export function norm(s: string): string {
 const singular = (w: string) => (w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
 const key = (s: string) => norm(s).split(' ').map(singular).join(' ');
 
-const clean = (s: string) => s.replace(/\*\*|__|~~|`/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?])/g, '$1').trim();
+/** Report text without Markdown: bold/italic/code marks dropped, escaped characters (\*, \_) kept as themselves. */
+const ESCAPED = ['*', '_', '`', '~'];
+function clean(s: string): string {
+  const marked = s.replace(/\\([\\`*_{}[\]()#+\-.!|>~<])/g, (_, c: string) => {
+    const i = ESCAPED.indexOf(c);
+    return i >= 0 ? String.fromCharCode(0xe000 + i) : c; // kept out of the way of the mark-stripping below
+  });
+  return marked.replace(/\*\*|__|~~|`/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?])/g, '$1')
+    .replace(/[\ue000-\ue003]/g, (c) => ESCAPED[c.charCodeAt(0) - 0xe000]).trim();
+}
 
 /**
  * Splits a report into its lines of work, each with the section and group heading it sits under. Reports come typed in
@@ -47,7 +56,7 @@ export function readReport(body: string, isGroup: (name: string) => boolean = ()
   const setSection = (sec: Section, level: number) => { section = sec; group = null; sectionLevel = level; sectionStart = out.length; };
   const sectionOf = (n: string): Section | null => (BACKLOG.test(n) ? 'backlog' : DONE.test(n) ? 'done' : null);
 
-  for (const rawLine of body.replace(/\r\n?/g, '\n').split('\n')) {
+  for (const rawLine of body.replace(/\r\n?/g, '\n').replace(/&nbsp;|\u00a0/g, ' ').split('\n')) {
     if (!rawLine.trim()) continue;
     const b = rawLine.match(BULLET);
     if (b) {

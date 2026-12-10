@@ -28,7 +28,7 @@ export function ReportForm({ id, week, body, fromHub }: { id?: number; week?: st
         <DocEditor id="body" name="body" defaultValue={body} label="Report" placeholder="Write your report, or paste it from Word or Google Docs." />
         <span className="hint">
           Pasting from Word or Google Docs keeps your headings and lists. Put next steps under a <strong>Backlog</strong> heading
-          and Hub offers to turn them into tasks.
+          and Hub offers to turn them into tasks.{id && ' Saving checks the report again, replacing any suggestions you haven’t dealt with yet.'}
         </span>
       </div>
       <div><SubmitButton pending="Saving…">{id ? 'Save changes' : 'Save report'}</SubmitButton></div>

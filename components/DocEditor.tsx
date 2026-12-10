@@ -1,4 +1,5 @@
 'use client';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { Markdown } from '@tiptap/markdown';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
@@ -8,7 +9,8 @@ import { useRef, useState } from 'react';
 // A document editor in the style of Word or Google Docs: a toolbar, a page, and pasting from Word or Google Docs keeps
 // headings, lists and bold. What it saves is still Markdown (the form's `name` field), so reports and wiki pages are
 // stored, read by Hub's rules and shown by components/Markdown.tsx exactly as before.
-// Without JavaScript (and in the e2e tests) the plain text box it starts from is used as it is.
+// Without JavaScript (and in the e2e tests) the plain text box it starts from is used as it is. So is a document with
+// something the editor can't show (a table, say): editing it here would drop that part, so it opens as plain text.
 
 /** Word sends lists as paragraphs styled "mso-list" with the bullet as text. This turns them back into real lists. */
 function cleanWordHtml(html: string): string {
@@ -47,13 +49,35 @@ function cleanWordHtml(html: string): string {
 
 const SAFE_LINK = /^(https?:\/\/|mailto:)/i;
 
-function Toolbar({ editor }: { editor: Editor }) {
+/**
+ * Tidies the editor's Markdown before it is saved: an empty line in the editor comes out as "&nbsp;", which would show
+ * as text; and the editor escapes [ and ] in text, but wiki links ([[Page title]] or [[Page|label]]) must stay as typed.
+ */
+const tidy = (md: string) => md
+  .replace(/^[ \t]*(&nbsp;|\u00a0)[ \t]*$/gm, '')
+  .replace(/\\\[\\\[((?:\\.|[^\]\n\\])+?)\\\]\\\]/g, (_, inner: string) => `[[${inner.replace(/\\(.)/g, '$1')}]]`);
+
+/** Words of a document, to check the editor kept all of them. Links may gain words (a bare URL becomes [url](url)), never lose any. */
+const words = (md: string) => md.toLowerCase().replace(/\\(.)/g, '$1').match(/[\p{L}\p{N}]+/gu) ?? [];
+function keepsEverything(before: string, after: string): boolean {
+  const left = new Map<string, number>();
+  for (const w of words(after)) left.set(w, (left.get(w) ?? 0) + 1);
+  for (const w of words(before)) {
+    const n = left.get(w) ?? 0;
+    if (!n) return false;
+    left.set(w, n - 1);
+  }
+  return true;
+}
+
+function Toolbar({ editor, code }: { editor: Editor; code: boolean }) {
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       block: e.isActive('heading', { level: 1 }) ? 'h1' : e.isActive('heading', { level: 2 }) ? 'h2' : e.isActive('heading', { level: 3 }) ? 'h3' : 'p',
       bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), link: e.isActive('link'),
-      bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
+      bullet: e.isActive('bulletList'), ordered: e.isActive('orderedList'), task: e.isActive('taskList'), quote: e.isActive('blockquote'),
+      code: e.isActive('code'), codeBlock: e.isActive('codeBlock'),
       undo: e.can().undo(), redo: e.can().redo(),
     }),
   });
@@ -92,17 +116,27 @@ function Toolbar({ editor }: { editor: Editor }) {
       <span className="doc-toolbar__sep" />
       {btn('•≡', 'Bulleted list', s.bullet, () => run().toggleBulletList().run())}
       {btn('1≡', 'Numbered list', s.ordered, () => run().toggleOrderedList().run())}
+      {btn('☑', 'Checklist', s.task, () => run().toggleTaskList().run())}
       {btn('❝', 'Quote', s.quote, () => run().toggleBlockquote().run())}
       {btn('―', 'Divider line', false, () => run().setHorizontalRule().run())}
+      {code && <>
+        <span className="doc-toolbar__sep" />
+        {btn('</>', 'Code (in a line)', s.code, () => run().toggleCode().run(), { className: 'doc-toolbar__btn--code' })}
+        {btn('{ }', 'Code block', s.codeBlock, () => run().toggleCodeBlock().run(), { className: 'doc-toolbar__btn--code' })}
+      </>}
     </div>
   );
 }
 
-export function DocEditor({ name, id, defaultValue, placeholder = 'Start writing…', label }: {
+export function DocEditor({ name, id, defaultValue, placeholder = 'Start writing…', label, code = false, rows = 24 }: {
   name: string; id?: string; defaultValue: string; placeholder?: string; label?: string;
+  /** Code buttons in the toolbar (for the wiki). */
+  code?: boolean;
+  rows?: number;
 }) {
   const source = useRef<HTMLTextAreaElement>(null);
   const [ready, setReady] = useState(false);
+  const [plain, setPlain] = useState(false);
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -111,6 +145,8 @@ export function DocEditor({ name, id, defaultValue, placeholder = 'Start writing
         underline: false, // Markdown has no underline: it would be saved as raw HTML
         link: { openOnClick: false, autolink: true, defaultProtocol: 'https', protocols: ['mailto'] },
       }),
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Markdown,
       Placeholder.configure({ placeholder }),
     ],
@@ -120,16 +156,19 @@ export function DocEditor({ name, id, defaultValue, placeholder = 'Start writing
     },
     onCreate: ({ editor: e }) => {
       // Start from what is in the text box: someone may have typed before the editor loaded.
-      e.commands.setContent(source.current?.value ?? defaultValue, { contentType: 'markdown', emitUpdate: false });
+      const start = source.current?.value ?? defaultValue;
+      e.commands.setContent(start, { contentType: 'markdown', emitUpdate: false });
+      if (!keepsEverything(start, tidy(e.getMarkdown()))) { setPlain(true); return; }
       setReady(true);
     },
-    onUpdate: ({ editor: e }) => { if (source.current) source.current.value = e.getMarkdown(); },
+    onUpdate: ({ editor: e }) => { if (source.current) source.current.value = tidy(e.getMarkdown()); },
   });
 
   return (
     <div className={ready ? 'doc-editor doc-editor--ready' : 'doc-editor'}>
-      <textarea ref={source} id={id} name={name} rows={24} className="mono doc-editor__source" defaultValue={defaultValue} hidden={ready} readOnly={ready} />
-      {editor && ready && <Toolbar editor={editor} />}
+      {plain && <p className="hint">This page has formatting the editor can&rsquo;t show (a table, for example), so it opens as plain text to keep all of it.</p>}
+      <textarea ref={source} id={id} name={name} rows={rows} className="mono doc-editor__source" defaultValue={defaultValue} hidden={ready} readOnly={ready} />
+      {editor && ready && <Toolbar editor={editor} code={code} />}
       <div className="doc-editor__desk" hidden={!ready}><EditorContent editor={editor} /></div>
     </div>
   );

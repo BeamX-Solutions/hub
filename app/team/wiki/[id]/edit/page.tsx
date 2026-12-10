@@ -15,10 +15,10 @@ export default async function EditWikiPage({ params }: { params: Promise<{ id: s
   if (!page) notFound();
   const [clients, secs] = await Promise.all([clientOptions(), sections()]);
   return (
-    <div className="narrow-form">
+    <div className="narrow-form doc-form">
       <PageHead title={`Edit: ${page.title}`} crumbs={<><Link href="/team/wiki">Wiki</Link> / <Link href={`/team/wiki/${page.id}`}>{page.title}</Link></>}
         sub="Every save is kept in the page's history." />
-      <div className="card"><div className="card__body"><WikiForm page={page} clients={clients} sections={secs} /></div></div>
+      <WikiForm page={page} clients={clients} sections={secs} />
     </div>
   );
 }

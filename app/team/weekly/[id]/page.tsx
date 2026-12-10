@@ -124,6 +124,8 @@ export default async function WeeklyReportView({ params, searchParams }: {
   const pending = suggestions.filter((s) => s.status === 'pending');
   const decided = suggestions.filter((s) => s.status !== 'pending');
   const ai = aiOn();
+  // Both checks replace what is still pending, so ask first when there is something to lose.
+  const replaceAsk = pending.length ? `Replace the ${pending.length} suggestion${pending.length === 1 ? '' : 's'} you haven’t dealt with yet?` : undefined;
 
   return (
     <>
@@ -156,12 +158,12 @@ export default async function WeeklyReportView({ params, searchParams }: {
                   <div className="row">
                     <QuickForm action={checkReport}>
                       <input type="hidden" name="id" value={r.id} />
-                      <SubmitButton className="btn btn--ghost btn--sm" pending="Checking…">Check the report again</SubmitButton>
+                      <SubmitButton className="btn btn--ghost btn--sm" pending="Checking…" confirm={replaceAsk}>Check the report again</SubmitButton>
                     </QuickForm>
                     {ai && (
                       <ActionForm action={suggestActions} reset={false} className="row">
                         <input type="hidden" name="id" value={r.id} />
-                        <SubmitButton className="btn btn--ghost btn--sm" pending="Claude is reading the report…">{r.suggested_at ? 'Suggest again with Claude' : 'Suggest updates with Claude'}</SubmitButton>
+                        <SubmitButton className="btn btn--ghost btn--sm" pending="Claude is reading the report…" confirm={replaceAsk}>{r.suggested_at ? 'Suggest again with Claude' : 'Suggest updates with Claude'}</SubmitButton>
                       </ActionForm>
                     )}
                   </div>

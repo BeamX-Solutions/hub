@@ -30,10 +30,8 @@ export default async function WikiPageView({ params, searchParams }: {
       {sp.restored && <p className="notice" role="status" style={{ marginBottom: 14 }}>Earlier version restored. The version before it is still in the history.</p>}
 
       <div className="grid2">
-        <article className="card wiki-page">
-          <div className="card__body">
-            {page.body.trim() ? <Markdown text={page.body} titles={titles} /> : <p className="muted">This page is empty. <Link href={`/team/wiki/${page.id}/edit`}>Write something</Link>.</p>}
-          </div>
+        <article className="doc-page doc-text">
+          {page.body.trim() ? <Markdown text={page.body} titles={titles} /> : <p className="muted">This page is empty. <Link href={`/team/wiki/${page.id}/edit`}>Write something</Link>.</p>}
         </article>
         <div className="stack">
           <div className="card">

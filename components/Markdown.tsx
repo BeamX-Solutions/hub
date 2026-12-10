@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 // A small Markdown renderer for wiki pages. It builds React elements directly (never HTML strings), so page
 // text can't inject markup or scripts. Supported: ## headings, paragraphs, **bold**, *italic*, `code`,
 // ``` code blocks ```, - lists, 1. lists, - [ ] steps (shown numbered), > quotes, ---, [text](https://…), bare links and
-// [[Page title]] or [[Page title|label]] links between wiki pages.
+// [[Page title]] or [[Page title|label]] links between wiki pages. A backslash before punctuation (\\*, \\_, \\[) shows the
+// character itself, as the document editor (components/DocEditor.tsx) writes them.
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/)/i;
-const INLINE = /(`[^`\n]+`)|(\[\[[^\]\n]+\]\])|(\[[^\]\n]+\]\([^)\s]+\))|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(https?:\/\/[^\s<]*[^\s<.,:;"')\]])/g;
+const INLINE = /(\\[\\`*_{}[\]()#+\-.!|>~<])|(`[^`\n]+`)|(\[\[[^\]\n]+\]\])|(\[[^\]\n]+\]\([^)\s]+\))|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(https?:\/\/[^\s<]*[^\s<.,:;"')\]])/g;
 
 function inline(text: string, titles: Map<string, number>, key = 'i'): ReactNode[] {
   const out: ReactNode[] = [];
@@ -15,8 +16,9 @@ function inline(text: string, titles: Map<string, number>, key = 'i'): ReactNode
   for (const m of text.matchAll(INLINE)) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const k = `${key}-${n++}`;
-    const [all, code, wiki, link, bold, italic, url] = m;
-    if (code) out.push(<code key={k}>{code.slice(1, -1)}</code>);
+    const [all, escaped, code, wiki, link, bold, italic, url] = m;
+    if (escaped) out.push(escaped.slice(1));
+    else if (code) out.push(<code key={k}>{code.slice(1, -1)}</code>);
     else if (wiki) {
       const [target, label] = wiki.slice(2, -2).split('|').map((s) => s.trim());
       const id = titles.get(target.toLowerCase());
@@ -45,7 +47,8 @@ const lines = (rows: string[], titles: Map<string, number>, key: string) =>
 const LIST = /^(\s*)([-*]|\d+[.)])\s+(.*)$/;
 
 export function Markdown({ text, titles = new Map() }: { text: string; titles?: Map<string, number> }) {
-  const rows = text.replace(/\r\n?/g, '\n').split('\n');
+  // A line holding only "&nbsp;" is how an empty line from an early version of the document editor was saved.
+  const rows = text.replace(/\r\n?/g, '\n').replace(/^[ \t]*&nbsp;[ \t]*$/gm, '').split('\n');
   const blocks: ReactNode[] = [];
   let i = 0;
   while (i < rows.length) {

@@ -1,3 +1,4 @@
+import { DocEditor } from '@/components/DocEditor';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import type { WikiPage } from '@/lib/wiki';
 import { saveWikiPage } from './actions';
@@ -33,10 +34,11 @@ export function WikiForm({ page, clients, sections, initial }: {
       </div>
       <div className="field">
         <label htmlFor="body">Page</label>
-        <textarea id="body" name="body" rows={22} className="mono" defaultValue={p?.body ?? initial?.body ?? ''} />
+        <DocEditor id="body" name="body" rows={22} code label="Page" defaultValue={p?.body ?? initial?.body ?? ''}
+          placeholder="Write the page, or paste it from Word or Google Docs." />
         <span className="hint">
-          <code>## Heading</code> · <code>**bold**</code> · <code>- list</code> · <code>1. numbered step</code> · <code>[link](https://…)</code> · <code>[[Another page]]</code> · <code>```</code> for code.
-          Never put passwords here: keep logins in the Vault.
+          Link to another wiki page by typing its title in double square brackets, like <code>[[How to deploy]]</code>.
+          Checklist steps show as numbered steps on the page. Never put passwords here: keep logins in the Vault.
         </span>
       </div>
       <label className="check"><input type="checkbox" name="pinned" defaultChecked={p?.pinned ?? false} /> Pin to the top of the wiki</label>

@@ -17,7 +17,7 @@ export default async function NewWikiPage({ searchParams }: { searchParams: Prom
     return q ? `/team/wiki/new?${q}` : '/team/wiki/new';
   };
   return (
-    <div className="narrow-form">
+    <div className="narrow-form doc-form">
       <PageHead title="New wiki page" crumbs={<Link href="/team/wiki">Wiki</Link>} sub="Procedures, how-tos and notes for the team. Clients never see the wiki." />
       <nav className="tabs" aria-label="Start from">
         <Link href={keep()} className="tab" aria-current={!t ? 'page' : undefined}>Blank page</Link>
@@ -25,12 +25,8 @@ export default async function NewWikiPage({ searchParams }: { searchParams: Prom
           <Link key={k} href={keep(k)} className="tab" aria-current={t === v ? 'page' : undefined}>{v.label}</Link>
         ))}
       </nav>
-      <div className="card">
-        <div className="card__body">
-          <WikiForm key={sp.template ?? 'blank'} clients={clients} sections={secs}
-            initial={{ title: sp.title?.slice(0, 160), section: t?.section, body: t?.body, clientId: /^\d+$/.test(sp.client ?? '') ? Number(sp.client) : null }} />
-        </div>
-      </div>
+      <WikiForm key={sp.template ?? 'blank'} clients={clients} sections={secs}
+        initial={{ title: sp.title?.slice(0, 160), section: t?.section, body: t?.body, clientId: /^\d+$/.test(sp.client ?? '') ? Number(sp.client) : null }} />
     </div>
   );
 }
