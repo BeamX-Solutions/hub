@@ -63,14 +63,14 @@ export async function saveInvoice(_prev: FormState, form: FormData): Promise<For
 
 /** Marks a draft as sent and emails the client's portal users (and the client's contact email). */
 export async function sendInvoice(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireStaff();
+  const me = await requireStaff();
   const inv = await getInvoice(Number(form.get('id')));
   if (!inv) return fail('That invoice no longer exists.');
   if (!(await markSent(inv.id))) return fail('Only drafts can be sent.');
-  const to = await emailInvoice(inv);
+  const to = await emailInvoice(inv, me);
   revalidatePath(`/team/invoices/${inv.id}`);
   revalidatePath('/team/invoices');
-  return success(to.length ? `Sent. ${to.length === 1 ? to[0] : `${to.length} people at ${inv.client_name}`} will get an email, and it's in their portal.`
+  return success(to.length ? `Sent. ${to.length === 1 ? to[0] : `${to.length} people at ${inv.client_name}`} will get an email from you with the PDF (you get a copy), and it's in their portal.`
     : `Marked as sent and added to ${inv.client_name}'s portal. Nobody there has an email on file, so share the PDF yourself.`);
 }
 

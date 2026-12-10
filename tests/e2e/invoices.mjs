@@ -2,6 +2,7 @@
 // Usage: node e2e-invoices.mjs <base url> <set-password token for a new admin>
 import { createHmac } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
+import { emailLog } from './_helpers.mjs';
 const [base, token] = process.argv.slice(2);
 let pass = 0, failCount = 0;
 const check = (name, ok, extra = '') => { ok ? pass++ : failCount++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : `  ${extra}`}`); };
@@ -109,8 +110,12 @@ check('draft detail and PDF are not found for the client', (await client.get(`/p
 
 // send
 r = await staff.get(inv1);
+const logAt = (await emailLog()).at;
 x = await staff.submit(inv1, r.html, 'Send invoice', {});
 check('send invoice', x.html.includes('Sent.') || x.html.includes('Marked as sent'));
+const invMail = (await emailLog(logAt)).lines.find((l) => l.includes(`Invoice INV-${nextNo}`));
+check('the invoice email has its PDF attached', /attachments=INV-\d+ - .+\.pdf/.test(invMail ?? ""), invMail);
+check('it comes from the person who sent it, with a copy to them', /from="[^"]+ at BeamX Solutions" <[^>]+@example.test> bcc=/.test(invMail ?? ''), invMail);
 r = await client.get('/portal/invoices');
 check('client sees the sent invoice', r.html.includes(`INV-${nextNo}`) && r.html.includes('Invoices'));
 check('client can open it and download the PDF', (await client.get(`/portal/invoices/${inv1Id}`)).status === 200 && (await client.get(`/portal/invoices/${inv1Id}/pdf`)).type.includes('pdf'));

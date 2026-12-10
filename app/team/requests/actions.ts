@@ -6,7 +6,7 @@ import { logActivity } from '@/lib/activity';
 import { readFiles, saveAttachments } from '@/lib/attachments';
 import { requireStaff } from '@/lib/auth';
 import { getClient, getProject } from '@/lib/clients';
-import { excerpt, sendMail } from '@/lib/email';
+import { excerpt, sendMail, type Sender } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { requestStatusLabel } from '@/lib/labels';
 import { userEmail } from '@/lib/notify';
@@ -31,15 +31,17 @@ export async function createRequestAsStaff(_prev: FormState, form: FormData): Pr
   const id = await createRequest({ clientId: client.id, projectId, ...parsed.data, createdBy: me.id });
   if (att.files.length) await saveAttachments(att.files, { requestId: id, commentId: null, userId: me.id, internal: false });
   await logActivity({ clientId: client.id, actorId: me.id, kind: 'request_created', summary: `Request opened: ${parsed.data.title}`, requestId: id, clientVisible: true });
+  let emailed: number | null = null;
   if (form.get('notify') === 'on') {
-    await mailClientAboutRequest(client.id, id, {
+    emailed = await mailClientAboutRequest(client.id, id, {
       subject: `[BeamX Hub] We've logged your request: ${parsed.data.title}`,
       heading: parsed.data.title,
       lines: [`${me.name} at BeamX logged this request for ${client.name}. You can follow progress and reply in Hub.`, excerpt(parsed.data.body)].filter(Boolean),
+      sender: me,
       action: { label: 'View request', path: `/portal/requests/${id}` },
     });
   }
-  redirect(`/team/requests/${id}`);
+  redirect(`/team/requests/${id}${emailed === null ? '' : `?emailed=${emailed}`}`);
 }
 
 export async function teamComment(_prev: FormState, form: FormData): Promise<FormState> {
@@ -57,25 +59,29 @@ export async function teamComment(_prev: FormState, form: FormData): Promise<For
 
   // Optionally move the request on in the same step ("Reply and mark as waiting on client", etc.).
   const next = v.requestStatus.safeParse(form.get('status'));
-  if (next.success && next.data !== req.status) await changeStatus(req.id, req.client_id, req.title, next.data, me.id, !internal);
+  if (next.success && next.data !== req.status) await changeStatus(req.id, req.client_id, req.title, next.data, me, !internal);
 
+  let emailed = 0;
   if (!internal) {
-    await mailClientAboutRequest(req.client_id, req.id, {
+    emailed = await mailClientAboutRequest(req.client_id, req.id, {
       subject: `[BeamX Hub] New reply on: ${req.title}`,
       heading: `${me.name} replied`,
       lines: [excerpt(body.data)],
+      sender: me,
       action: { label: 'Open the conversation', path: `/portal/requests/${req.id}` },
     });
   }
   revalidatePath(`/team/requests/${req.id}`);
-  const done = internal ? 'Internal note added. The client cannot see it.' : 'Reply sent to the client.';
+  const done = internal ? 'Internal note added. The client cannot see it.'
+    : emailed ? 'Reply sent to the client.'
+    : `Reply saved, but nobody was emailed: ${req.client_name} has no one in the portal yet. Invite someone from the client's page.`;
   return success(failedFiles ? `${done} But ${failedFiles} file${failedFiles > 1 ? 's' : ''} could not be uploaded. Try attaching again.` : done);
 }
 
-async function changeStatus(id: number, clientId: number, title: string, status: z.infer<typeof v.requestStatus>, actorId: number, quiet: boolean) {
+async function changeStatus(id: number, clientId: number, title: string, status: z.infer<typeof v.requestStatus>, actor: Sender & { id: number }, quiet: boolean) {
   await setRequestStatus(id, status);
   await logActivity({
-    clientId, actorId, kind: 'request_status', requestId: id, clientVisible: true,
+    clientId, actorId: actor.id, kind: 'request_status', requestId: id, clientVisible: true,
     summary: `${title}: marked ${requestStatusLabel[status].toLowerCase()}`,
   });
   // A reply already emails the client, so only email for a bare status change.
@@ -84,8 +90,9 @@ async function changeStatus(id: number, clientId: number, title: string, status:
       subject: `[BeamX Hub] ${title}: ${requestStatusLabel[status]}`,
       heading: title,
       lines: [`This request is now: ${requestStatusLabel[status]}.`],
+      sender: actor,
       action: { label: 'View request', path: `/portal/requests/${id}` },
-    });
+    }, false);
   }
 }
 
@@ -95,7 +102,7 @@ export async function setStatus(_prev: FormState, form: FormData): Promise<FormS
   if (!req) return fail('That request no longer exists.');
   const status = v.requestStatus.safeParse(form.get('status'));
   if (!status.success) return fail(firstError(status.error));
-  if (status.data !== req.status) await changeStatus(req.id, req.client_id, req.title, status.data, me.id, false);
+  if (status.data !== req.status) await changeStatus(req.id, req.client_id, req.title, status.data, me, false);
   revalidatePath(`/team/requests/${req.id}`);
   return success('Status updated.');
 }
@@ -126,7 +133,7 @@ export async function taskFromRequest(_prev: FormState, form: FormData): Promise
     title: parsed.data.title, description: '', status: 'todo', priority: req.priority, assigneeId,
     clientId: req.client_id, requestId: req.id, dueOn: parsed.data.dueOn, showToClient: true, createdBy: me.id,
   });
-  if (req.status === 'new') await changeStatus(req.id, req.client_id, req.title, 'accepted', me.id, false);
+  if (req.status === 'new') await changeStatus(req.id, req.client_id, req.title, 'accepted', me, false);
   if (assigneeId && assigneeId !== me.id) {
     await sendMail({
       to: (await userEmail(assigneeId)) ?? [],

@@ -619,3 +619,26 @@ create index if not exists report_suggestions_report on report_suggestions (repo
 -- A small WebP copy of the logo (112 px, a few KB) as a data: URL, put straight into pages so logos show with the
 -- page instead of loading one by one. Made on upload; for older logos, the first time /logos/<id> serves them.
 alter table clients add column if not exists logo_thumb text;
+
+-- ---- Calendar events ----
+-- Things on the team calendar that are not tasks: meetings, calls, client visits, days off. Optional times are
+-- Lagos local time; no start time = all day.
+create table if not exists calendar_events (
+  id          serial primary key,
+  title       text not null,
+  day         date not null,
+  start_time  time,
+  end_time    time,
+  client_id   int references clients(id) on delete set null,
+  location    text,                           -- a place or a meeting link
+  notes       text,
+  created_by  int references users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists calendar_events_day on calendar_events (day);
+
+-- A private calendar feed per team member (/api/calendar/<token>), for subscribing in Zoho, Google or Outlook.
+-- Only a SHA-256 hash of the token is kept; the link is shown once when made. Null = no feed.
+alter table users add column if not exists calendar_token_hash text;
+create unique index if not exists users_calendar_token on users (calendar_token_hash) where calendar_token_hash is not null;

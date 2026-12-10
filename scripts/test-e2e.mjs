@@ -47,9 +47,12 @@ async function newAdmin(label) {
 let mode = 'up';
 const received = new Map();
 let claudeNext = null, claudeLast = null;
+let appLog = '';
 const site = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/set') { mode = u.searchParams.get('mode') ?? 'up'; res.end(mode); return; }
+  // The app's log so far, so tests can check the emails it would have sent ("[email skipped: …]" lines).
+  if (u.pathname === '/applog') { res.end(appLog); return; }
   if (u.pathname.startsWith('/resend/')) {
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (u.pathname === '/resend/put' && req.method === 'POST') {
@@ -107,7 +110,9 @@ const env = {
   RESEND_RECEIVING_KEY: 'e2e-receiving-key', RESEND_API_BASE: `http://127.0.0.1:${SITE_PORT}/resend`,
   ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   CRON_SECRET: cronSecret,
-  RESEND_API_KEY: '', EMAIL_FROM: '', TEAM_ALERT_EMAILS: '',
+  RESEND_API_KEY: '', TEAM_ALERT_EMAILS: '',
+  // Test admins are @example.test, so their emails come from their own address; client users are tested elsewhere.
+  EMAIL_FROM: 'Hub <hub@example.test>',
   SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '',
   UPTIME_TEST_HOST: `127.0.0.1:${SITE_PORT}`,
   // Weekly-report suggestions on, with the Claude API played by the fake website.
@@ -115,7 +120,6 @@ const env = {
   HUB_E2E: '1',
 };
 const app = spawn(process.execPath, [path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(APP_PORT)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
-let appLog = '';
 app.stdout.on('data', (d) => { appLog += d; });
 app.stderr.on('data', (d) => { appLog += d; });
 

@@ -74,3 +74,9 @@ export async function teamWrite(staff, id, body, internal = false) {
   const r = await staff.get(`/team/requests/${id}`);
   return staff.submit(`/team/requests/${id}`, r.html, 'name="internal"', { body, internal: internal ? 'on' : '', status: '' });
 }
+
+/** The "[email skipped: …]" lines the app has logged since `since` (a length from an earlier call), and the new length. */
+export async function emailLog(since = 0) {
+  const log = await (await fetch(`${process.env.E2E_FAKE_SITE}/applog`)).text();
+  return { lines: log.slice(since).split('\n').filter((l) => l.includes('[email skipped')), at: log.length };
+}

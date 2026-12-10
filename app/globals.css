@@ -713,6 +713,8 @@ section:first-child > .time-day { border-top: 0; }
 .cal-ev--renewal .cal-ev__dot { background: var(--orange); }
 .cal-ev--invoice { background: var(--violet-soft); }
 .cal-ev--invoice .cal-ev__dot { background: var(--violet); }
+.cal-ev--event { background: var(--ok-soft); }
+.cal-ev--event .cal-ev__dot { background: var(--ok); }
 .cal-ev--late { background: var(--danger-soft); }
 .cal-ev--late .cal-ev__dot { background: var(--danger); }
 .cal__more { font-size: 11.5px; color: var(--muted); padding: 0 6px; }
@@ -723,6 +725,9 @@ section:first-child > .time-day { border-top: 0; }
 .cal-key--renewal { background: var(--orange); }
 .cal-key--invoice { background: var(--violet); }
 .cal-key--late { background: var(--danger); }
+.cal-key--event { background: var(--ok); }
+a.cal__num { color: inherit; }
+a.cal__num:hover { color: var(--accent); text-decoration: none; }
 .cal-agenda .cal-ev { background: none; padding: 0; }
 @media (max-width: 780px) {
   .cal, .cal-legend { display: none; }

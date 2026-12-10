@@ -45,5 +45,15 @@ How to run and deploy: see README.md.
 
 - **Weekly reports (done, 2026-12-09):** `/team/weekly`, `lib/weekly.ts`. One Markdown report per person per week (`weekly_reports`, dated the Monday), draft built from their activity and open tasks, Monday reminder from the daily cron. Claude suggestions (`lib/report-ai.ts`, `@anthropic-ai/sdk`, Opus 5.5 with structured output, off unless `ANTHROPIC_API_KEY`) are stored in `report_suggestions` and change nothing until the author or an admin applies one. Without Claude, `lib/report-rules.ts` fills the same list on every save (Backlog lines no open task covers → new tasks, finished lines matching an open task → mark done; client from the `###` heading or the line, due date from "by 20 December"), and the report page has "Add a task" (2026-12-10). Reports and wiki pages are written in `components/DocEditor.tsx` (the wiki adds code buttons; `[[links]]` are saved unescaped; a page with something the editor can't show, such as a table, opens as plain text so nothing is lost; `components/Markdown.tsx` understands the `\*` escapes it writes) (TipTap with `@tiptap/markdown`, Word/Google Docs-style toolbar and page, Word list paste cleanup) but still saved as Markdown; without JavaScript it falls back to the plain textarea, which is what the e2e tests submit. No underline (Markdown has none). Obinna's longer-term aim: reports update project plans and assign work automatically (Hub has no project plans yet).
 
+- **After the team demo (2026-12-10):**
+  - Staff logging a request or replying are told who was emailed, and the request page warns when nobody at the client has a portal account to email. Failed sends are recorded in Admin → Errors without emailing about them (`recordError({ quiet: true })`).
+  - Invoice emails attach the PDF.
+  - Request replies, logged requests and invoices come from the staff member's own address when it is on `EMAIL_FROM`'s domain (otherwise "Name via BeamX Solutions Hub"), with a bcc to them. Client replies still go to Hub's signed Reply-To. Bare status emails are not copied to the sender.
+  - Edits to client details and projects are logged in the client's team-only activity, with old and new values (notes named, not quoted).
+  - Calendar events that aren't tasks (`calendar_events`, `lib/events.ts`, `/team/calendar/new`).
+  - A private iCalendar feed per person (`/api/calendar/<token>`, only a SHA-256 hash of the token is stored in `users.calendar_token_hash`) for Zoho, Google or Outlook.
+  - The e2e runner serves the app log at `<fake site>/applog`, so tests can check the `[email skipped: …]` lines (`emailLog()` in `tests/e2e/_helpers.mjs`).
+  - A ClickUp sync was discussed but is on hold until the team asks for it.
+
 ## Naming
 - Don't use the name "Beacon": it is an existing BeamX tool being integrated with BeamX GDI.

@@ -5,20 +5,23 @@ import { calendarEvents, type CalendarEvent, type CalendarKind } from '@/lib/cal
 import { todayISO } from '@/lib/format';
 import { kindLabel } from '@/lib/renewals';
 import { addDays, weekStart } from '@/lib/time';
+import { eventTime } from '@/lib/events';
 
 export const metadata = { title: 'Calendar' };
 
 const KINDS: { key: CalendarKind; label: string }[] = [
-  { key: 'task', label: 'Task due dates' }, { key: 'renewal', label: 'Renewals' }, { key: 'invoice', label: 'Invoices due' },
+  { key: 'event', label: 'Events' }, { key: 'task', label: 'Task due dates' }, { key: 'renewal', label: 'Renewals' }, { key: 'invoice', label: 'Invoices due' },
 ];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const href = (e: CalendarEvent) => (e.kind === 'task' ? `/team/tasks/${e.id}` : e.kind === 'renewal' ? `/team/renewals/${e.id}` : `/team/invoices/${e.id}`);
+const href = (e: CalendarEvent) => (e.kind === 'event' ? `/team/calendar/events/${e.id}` : e.kind === 'task' ? `/team/tasks/${e.id}` : e.kind === 'renewal' ? `/team/renewals/${e.id}` : `/team/invoices/${e.id}`);
 const label = (e: CalendarEvent) =>
-  e.kind === 'renewal' ? `${e.title} (${kindLabel[e.detail as keyof typeof kindLabel]?.toLowerCase() ?? 'renewal'})`
+  e.kind === 'event' ? (e.start_time ? `${e.start_time} ${e.title}` : e.title)
+  : e.kind === 'renewal' ? `${e.title} (${kindLabel[e.detail as keyof typeof kindLabel]?.toLowerCase() ?? 'renewal'})`
   : e.kind === 'invoice' ? `${e.title} due · ${e.client_name}` : e.title;
 const sub = (e: CalendarEvent) =>
-  e.kind === 'task' ? [e.client_name ?? 'Internal', e.detail ?? 'Unassigned'].join(' · ')
+  e.kind === 'event' ? [e.start_time ? eventTime(e) : 'All day', e.client_name, e.detail].filter(Boolean).join(' · ')
+  : e.kind === 'task' ? [e.client_name ?? 'Internal', e.detail ?? 'Unassigned'].join(' · ')
   : e.kind === 'invoice' ? e.detail : e.client_name ?? 'BeamX';
 const cls = (e: CalendarEvent) =>
   `cal-ev cal-ev--${e.kind}${e.kind === 'task' ? ` cal-ev--${e.status}` : ''}${e.late ? ' cal-ev--late' : ''}`;
@@ -32,7 +35,9 @@ function Event({ e }: { e: CalendarEvent }) {
   );
 }
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; who?: string; show?: string | string[] }> }) {
+const DID: Record<string, string> = { added: 'Event added.', saved: 'Event saved.', deleted: 'Event deleted.' };
+
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; who?: string; show?: string | string[]; did?: string }> }) {
   const me = await staffPage();
   const sp = await searchParams;
   const today = todayISO();
@@ -62,7 +67,11 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHead title="Calendar" sub="Task due dates, renewals and invoices due, on one month." />
+      <PageHead title="Calendar" sub="Events, task due dates, renewals and invoices due, on one month.">
+        <Link href="/team/calendar/subscribe" className="btn btn--ghost btn--sm">Add to my calendar app</Link>
+        <Link href={`/team/calendar/new${month === today.slice(0, 7) ? '' : `?day=${first}`}`} className="btn btn--sm">Add event</Link>
+      </PageHead>
+      {sp.did && DID[sp.did] && <p className="notice" role="status" style={{ marginBottom: 16 }}><span>{DID[sp.did]}</span></p>}
 
       <div className="cal-bar">
         <div className="row">
@@ -92,7 +101,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             const outside = !d.startsWith(month);
             return (
               <div key={d} role="gridcell" className={`cal__day${outside ? ' is-outside' : ''}${d === today ? ' is-today' : ''}`}>
-                <div className="cal__num">{Number(d.slice(8))}</div>
+                <Link href={`/team/calendar/new?day=${d}`} className="cal__num" title="Add an event on this day">{Number(d.slice(8))}</Link>
                 <div className="cal__events">
                   {list.slice(0, 4).map((e) => <Event key={`${e.kind}-${e.id}`} e={e} />)}
                   {list.length > 4 && <a href={`#day-${d}`} className="cal__more">+{list.length - 4} more</a>}
@@ -104,6 +113,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="cal-legend small muted">
+        <span><i className="cal-key cal-key--event" />Event</span>
         <span><i className="cal-key cal-key--task" />Task</span>
         <span><i className="cal-key cal-key--done" />Task done</span>
         <span><i className="cal-key cal-key--renewal" />Renewal</span>

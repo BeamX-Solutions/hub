@@ -2,7 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
-import { logActivity } from '@/lib/activity';
+import { describeChanges, logActivity } from '@/lib/activity';
 import { endPreview, requireAdmin, requireStaff, startPreview } from '@/lib/auth';
 import { createClient, createProject, deleteClient, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
@@ -35,8 +35,11 @@ export async function createClientAction(_prev: FormState, form: FormData): Prom
   redirect(`/team/clients/${id}`);
 }
 
+const CLIENT_FIELDS = { name: 'Name', contact_name: 'Contact name', contact_email: 'Contact email', phone: 'Phone', website: 'Website', status: 'Status', notes: 'Notes' };
+const PROJECT_FIELDS = { name: 'Name', url: 'Address', hosting: 'Hosting', repo_url: 'Code repository', status: 'Status', notes: 'Notes' };
+
 export async function updateClientAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireStaff();
+  const me = await requireStaff();
   const client = await getClient(Number(form.get('id')));
   if (!client) return fail('That client no longer exists.');
   const parsed = clientSchema.extend({ status: z.enum(['active', 'paused', 'archived']) }).safeParse(Object.fromEntries(form));
@@ -49,6 +52,13 @@ export async function updateClientAction(_prev: FormState, form: FormData): Prom
     try { await setLogo(client.id, logo); } catch (e) { console.error('logo upload failed', e); logoNote = ' The logo could not be uploaded, so try it again.'; }
   } else if (form.get('removeLogo') === 'on') {
     await removeLogo(client.id);
+  }
+  // Team-only record of who changed what (notes are named, not quoted).
+  const changes = describeChanges(client, parsed.data, CLIENT_FIELDS, ['notes']);
+  if (logo && !logoNote) changes.fields.push('logo');
+  else if (!logo && form.get('removeLogo') === 'on') changes.fields.push('logo removed');
+  if (changes.fields.length) {
+    await logActivity({ clientId: client.id, actorId: me.id, kind: 'client_edited', summary: `Client details changed: ${changes.fields.join(', ')}`, detail: changes.detail || null });
   }
   revalidatePath(`/team/clients/${client.id}`, 'layout');
   revalidatePath('/team/clients');
@@ -77,11 +87,12 @@ export async function deleteClientAction(_prev: FormState, form: FormData): Prom
 
 /** Turns a client's public status page on (with a new link) or off. */
 export async function setClientPublicStatus(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireStaff();
+  const me = await requireStaff();
   const client = await getClient(Number(form.get('clientId')));
   if (!client) return fail('That client no longer exists.');
   const on = form.get('op') === 'on';
   await setPublicStatus(client.id, on);
+  await logActivity({ clientId: client.id, actorId: me.id, kind: 'client_edited', summary: on ? 'Public status page turned on (new link)' : 'Public status page turned off' });
   revalidatePath(`/team/clients/${client.id}`);
   revalidatePath('/portal/status');
   return success(on ? 'Public status page is on. Share the link with the client.' : 'Public status page is off. The old link no longer works.');
@@ -107,12 +118,16 @@ export async function createProjectAction(_prev: FormState, form: FormData): Pro
 }
 
 export async function updateProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireStaff();
+  const me = await requireStaff();
   const project = await getProject(Number(form.get('id')));
   if (!project) return fail('That project no longer exists.');
   const parsed = projectSchema.extend({ status: z.enum(['active', 'archived']) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
   await updateProject(project.id, parsed.data);
+  const changes = describeChanges(project, parsed.data, PROJECT_FIELDS, ['notes']);
+  if (changes.fields.length) {
+    await logActivity({ clientId: project.client_id, actorId: me.id, kind: 'project_edited', summary: `Project ${project.name} changed: ${changes.fields.join(', ')}`, detail: changes.detail });
+  }
   revalidatePath(`/team/clients/${project.client_id}`);
   return success('Project saved.');
 }

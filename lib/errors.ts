@@ -10,6 +10,8 @@ import { sendMail } from './email';
 export type ErrorInput = {
   source: 'server' | 'browser'; name?: string | null; message: string; route?: string | null; method?: string | null;
   digest?: string | null; stack?: string | null;
+  /** Record it without emailing the admins (used for failed emails, which could fail again). */
+  quiet?: boolean;
 };
 
 const EMAIL_EVERY_HOURS = 6;
@@ -30,7 +32,7 @@ export async function recordError(e: ErrorInput) {
       resolved_at = null
     returning id, count,
       (emailed_at is null or resolved_at is not null or emailed_at < now() - make_interval(hours => ${EMAIL_EVERY_HOURS})) as notify`;
-  if (!row?.notify) return;
+  if (!row?.notify || e.quiet) return;
   // Claim the email so two instances don't both send it.
   const claimed = await sql`update app_errors set emailed_at = now() where id = ${row.id}
     and (emailed_at is null or emailed_at < now() - interval '1 minute') returning id`;

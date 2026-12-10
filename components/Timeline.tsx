@@ -24,7 +24,7 @@ export function Timeline({ items, linkBase, showClient = false, showVisibility =
             <div className="timeline__title">
               {a.request_id ? <Link href={`${linkBase}/${a.request_id}`}>{a.summary}</Link> : a.summary}
             </div>
-            {a.detail && <div className="small muted">{a.detail}</div>}
+            {a.detail && <div className="small muted" style={{ whiteSpace: 'pre-line' }}>{a.detail}</div>}
             <div className="meta">
               {showClient && a.client_name && <span>{a.client_name}</span>}
               {a.actor_name && <span>{a.actor_name}</span>}

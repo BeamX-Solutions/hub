@@ -14,13 +14,16 @@ import { tasksForRequest } from '@/lib/tasks';
 import { listStaff } from '@/lib/users';
 import { setStatus, taskFromRequest, teamComment, updateDetails } from '../actions';
 import { viewAsClient } from '../../clients/actions';
+import { clientRecipients } from '@/lib/notify';
 
-export default async function TeamRequestPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TeamRequestPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ emailed?: string }> }) {
   const id = Number((await params).id);
+  const emailed = (await searchParams).emailed;
   const request = Number.isInteger(id) ? await getRequest(id) : null;
   if (!request) notFound();
-  const [comments, tasks, projects, staff, attachments, limit] = await Promise.all([
+  const [comments, tasks, projects, staff, attachments, limit, recipients] = await Promise.all([
     listComments(id, true), tasksForRequest(id), listProjects(request.client_id, false), listStaff(), listAttachments(id, true), replyWithinHours(),
+    clientRecipients(request.client_id),
   ]);
   const waitedHours = request.waiting_since ? (Date.now() - new Date(request.waiting_since).getTime()) / 3_600_000 : 0;
   const activeStaff = staff.filter((s) => s.active);
@@ -41,6 +44,19 @@ export default async function TeamRequestPage({ params }: { params: Promise<{ id
         </form>
       </PageHead>
 
+      {emailed !== undefined && Number(emailed) > 0 && (
+        <p className="notice" role="status" style={{ marginBottom: 16 }}>
+          <span>Request logged. We emailed {Number(emailed) === 1 ? 'the 1 person' : `all ${Number(emailed)} people`} at {request.client_name} who use the portal.</span>
+        </p>
+      )}
+      {recipients.length === 0 && (
+        <p className="notice notice--warn" role="status" style={{ marginBottom: 16 }}>
+          <span>
+            Nobody at {request.client_name} gets emails from Hub yet: they have no one in the portal who has set up an account.
+            {' '}<Link href={`/team/clients/${request.client_id}`}>Invite someone from the client&apos;s page</Link>, or let them know another way.
+          </span>
+        </p>
+      )}
       {request.waiting_since && (
         <p className={`notice ${waitedHours >= limit ? 'notice--error' : 'notice--warn'}`} role="status" style={{ marginBottom: 16 }}>
           <span>

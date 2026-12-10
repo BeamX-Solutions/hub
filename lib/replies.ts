@@ -41,10 +41,16 @@ export function parseReplyAddress(address: string): { requestId: number; userId:
 }
 
 /** Emails everyone at a client about one of their requests. With email replies on, each person can answer by replying. */
-export async function mailClientAboutRequest(clientId: number, requestId: number, mail: Omit<Mail, 'to' | 'replyTo'>) {
+/**
+ * Emails everyone at the client who can sign in to the portal. With a sender, it comes from them and they get one copy
+ * unless `copy` is false (bare status changes). Returns how many people it went to (0 = nobody to email).
+ */
+export async function mailClientAboutRequest(clientId: number, requestId: number, mail: Omit<Mail, 'to' | 'replyTo' | 'copySender'>, copy = true): Promise<number> {
   const people = await clientRecipients(clientId);
-  if (!emailRepliesOn()) return sendMail({ ...mail, to: people.map((p) => p.email) });
-  await sendMails(people.map((p) => ({ ...mail, to: p.email, replyTo: replyAddress(requestId, p.id) })));
+  if (!people.length) return 0;
+  if (!emailRepliesOn()) await sendMail({ ...mail, to: people.map((p) => p.email), copySender: copy });
+  else await sendMails(people.map((p, i) => ({ ...mail, to: p.email, replyTo: replyAddress(requestId, p.id), copySender: copy && i === 0 })));
+  return people.length;
 }
 
 // ---- A client's reply, typed in the portal or sent by email ----

@@ -59,3 +59,21 @@ export async function requestHistory(requestId: number, clientId: number): Promi
       and a.kind in ('request_created', 'request_status')
     order by a.created_at desc, a.id desc limit 30`;
 }
+
+/**
+ * What an edit changed, for the team's activity log: the names of the fields that changed, and a line per field with
+ * the old and new value. Long fields (notes) are named without their text.
+ */
+export function describeChanges(
+  before: Record<string, unknown>, after: Record<string, unknown>, labels: Record<string, string>, nameOnly: string[] = [],
+): { fields: string[]; detail: string } {
+  const show = (x: unknown) => (x == null || x === '' ? '(blank)' : String(x).length > 80 ? `${String(x).slice(0, 80)}…` : String(x));
+  const fields: string[] = [], lines: string[] = [];
+  for (const [key, label] of Object.entries(labels)) {
+    const a = before[key] ?? null, b = after[key] ?? null;
+    if ((a === '' ? null : a) === (b === '' ? null : b)) continue;
+    fields.push(label.toLowerCase());
+    lines.push(nameOnly.includes(key) ? `${label} edited` : `${label}: ${show(a)} → ${show(b)}`);
+  }
+  return { fields, detail: lines.join('\n') };
+}
