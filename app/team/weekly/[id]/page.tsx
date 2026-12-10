@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActionForm, ConfirmButton, QuickForm, SubmitButton } from '@/components/forms';
 import { Markdown } from '@/components/Markdown';
-import { Empty, PageHead } from '@/components/ui';
+import { PageHead } from '@/components/ui';
 import { staffPage } from '@/lib/auth';
 import { clientOptions } from '@/lib/clients';
 import { fmtDateTime, fmtDay, timeAgo } from '@/lib/format';
@@ -135,9 +135,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
       {saved && <p className="notice" role="status" style={{ marginBottom: 14 }}>Report saved. {foundText(foundCount) || (manage && ai && !r.suggested_at ? 'Next: ask Claude what to update in Hub.' : '')}</p>}
 
       <div className="grid2 weekly-grid">
-        <article className="card wiki-page">
-          <div className="card__body"><Markdown text={r.body} titles={new Map()} /></div>
-        </article>
+        <article className="doc-page doc-text"><Markdown text={r.body} titles={new Map()} /></article>
 
         <div className="stack">
           <div className="card">
@@ -194,9 +192,6 @@ export default async function WeeklyReportView({ params, searchParams }: {
                   </div>
                 )}
               </>
-            )}
-            {manage && pending.length === 0 && decided.length === 0 && (
-              <div className="card__body"><Empty>Nothing to update yet. Put next steps under a <code>## Backlog</code> heading, or add a task below.</Empty></div>
             )}
           </div>
 

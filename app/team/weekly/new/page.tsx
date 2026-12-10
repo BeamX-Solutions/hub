@@ -15,10 +15,10 @@ export default async function NewWeeklyReport({ searchParams }: { searchParams: 
   if (existing) redirect(`/team/weekly/${existing.id}/edit`);
   const draft = await draftFromHub(me.id, week);
   return (
-    <div className="narrow-form">
+    <div className="narrow-form doc-form">
       <PageHead title="Write your weekly report" crumbs={<Link href="/team/weekly">Weekly reports</Link>}
         sub={`${weekLabel(week)}. The whole team can read it.`} />
-      <div className="card"><div className="card__body"><ReportForm week={week} body={draft || TEMPLATE} fromHub={!!draft} /></div></div>
+      <ReportForm week={week} body={draft || TEMPLATE} fromHub={!!draft} />
     </div>
   );
 }

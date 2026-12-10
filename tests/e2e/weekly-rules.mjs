@@ -111,6 +111,43 @@ t.check('it is listed under Done from this report', r.html.includes(`/team/tasks
 x = await staff.submit(`/team/weekly/${id}`, r.html, 'Add task', { title: 'Bad assignee', assigneeId: '999999', clientId: '', dueOn: '', priority: 'normal', detail: '' });
 t.check('an unknown assignee is refused', /active team member/.test(msg(x.html)), msg(x.html));
 
-await sql`delete from tasks where id in (${finish.id}, ${onBoard.id})`;
+// ---- the page: a document to read, an editor to write in
+t.check('the report reads as a document page', r.html.includes('doc-page'));
+t.check('no "nothing to update" message', !r.html.includes('Nothing to update yet'));
+r = await staff.get(`/team/weekly/${id}/edit`);
+t.check('the edit page has the document editor, with the plain text box for browsers without JavaScript', r.html.includes('doc-editor') && /<textarea[^>]*name="body"/.test(r.html));
+
+// ---- a report pasted from Word: numbered section names, a client on its own line, sentences instead of bullets
+const [review] = await sql`insert into tasks (title, status, priority, assignee_id, created_by)
+  values (${`Review the uptime alerts ${tag}`}, 'todo', 'normal', ${me.id}, ${me.id}) returning id`;
+const wordBody = [
+  'Weekly Report - 30 November', '', '1. Tasks', '', 'BeamX Hub',
+  `Review the uptime alerts ${tag}: done, all fine.`, 'Built the invoicing system in the Zoho layout.', '',
+  '2. Backlog', '', 'Acme Bakery', `Add online ordering ${tag}.`, `Acme Bakery menu update ${tag}`, '', 'BeamX Hub', `Write the release notes ${tag}`,
+].join('\n');
+const [word] = await sql`insert into weekly_reports (user_id, week_of, body)
+  values (${me.id}, date_trunc('week', now())::date - 7, ${wordBody}) returning id`;
+r = await staff.get(`/team/weekly/${word.id}`);
+x = await staff.submit(`/team/weekly/${word.id}`, r.html, 'Check the report again', {});
+t.check('Word-style report checked', x.loc?.includes('did=checked&n=4'), x.loc || msg(x.html));
+const ws = await sql`select kind, title, client_id, task_id from report_suggestions where report_id = ${word.id} order by id`;
+t.check('a sentence under "1. Tasks" matches the open task', ws.some((q) => q.kind === 'complete_task' && q.task_id === review.id), JSON.stringify(ws));
+const ordering = ws.find((q) => q.title.startsWith('Add online ordering'));
+t.check('a sentence under "2. Backlog" becomes a task, with the client from the line above', ordering?.client_id === acme.id && ordering.title === `Add online ordering ${tag}`, JSON.stringify(ordering));
+const menuUpdate = ws.find((q) => q.title.startsWith('Acme Bakery menu update'));
+t.check('a task that starts with a client name is a task, not a heading', menuUpdate?.kind === 'create_task' && menuUpdate.client_id === acme.id, JSON.stringify(menuUpdate));
+t.check('the report title and the client lines are not tasks', !ws.some((q) => /Weekly Report|^BeamX Hub$|^Acme Bakery$/.test(q.title)));
+
+// ---- headings from the editor: Heading 1 sections, Heading 2 clients
+const docBody = `# Tasks\n\n## Acme Bakery\n\nAll done.\n\n# Backlog\n\n## Acme Bakeries\n\n- Photograph the new cakes ${tag}`;
+const [docR] = await sql`insert into weekly_reports (user_id, week_of, body)
+  values (${me.id}, date_trunc('week', now())::date - 14, ${docBody}) returning id`;
+r = await staff.get(`/team/weekly/${docR.id}`);
+x = await staff.submit(`/team/weekly/${docR.id}`, r.html, 'Check the report again', {});
+const [cakes] = await sql`select client_id from report_suggestions where report_id = ${docR.id} and title = ${`Photograph the new cakes ${tag}`}`;
+t.check('Heading 1 sections with Heading 2 clients are read', x.loc?.includes('n=1') && cakes?.client_id === acme.id, `${x.loc} ${JSON.stringify(cakes)}`);
+
+await sql`delete from weekly_reports where id in (${word.id}, ${docR.id})`;
+await sql`delete from tasks where id in (${finish.id}, ${onBoard.id}, ${review.id})`;
 await sql.end();
 t.done();

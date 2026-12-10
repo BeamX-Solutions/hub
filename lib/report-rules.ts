@@ -32,11 +32,21 @@ const key = (s: string) => norm(s).split(' ').map(singular).join(' ');
 
 const clean = (s: string) => s.replace(/\*\*|__|~~|`/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?])/g, '$1').trim();
 
-/** Splits a report into its bullet lines, each with the section and group heading it sits under. */
-export function readReport(body: string): Line[] {
+/**
+ * Splits a report into its lines of work, each with the section and group heading it sits under. Reports come typed in
+ * Hub's editor, as Markdown, or pasted from Word, so sections may be "## Backlog", "Backlog:", "**Backlog**" or a
+ * numbered "2. Backlog"; groups may be "### Acme Bakery", "Acme Bakery:" or a short line naming a client
+ * (`isGroup`). In a Backlog or Tasks section, plain sentences count as lines of work as well as bullets.
+ */
+export function readReport(body: string, isGroup: (name: string) => boolean = () => false): Line[] {
   const out: Line[] = [];
   let section: Section = 'other';
   let group: string | null = null;
+  let sectionLevel = 2; // a # heading at this level or above, that isn't a section name, ends the section
+  let sectionStart = 0; // sub-bullets attach only to a line in the current section
+  const setSection = (sec: Section, level: number) => { section = sec; group = null; sectionLevel = level; sectionStart = out.length; };
+  const sectionOf = (n: string): Section | null => (BACKLOG.test(n) ? 'backlog' : DONE.test(n) ? 'done' : null);
+
   for (const rawLine of body.replace(/\r\n?/g, '\n').split('\n')) {
     if (!rawLine.trim()) continue;
     const b = rawLine.match(BULLET);
@@ -45,23 +55,31 @@ export function readReport(body: string): Line[] {
       let checked = false;
       const box = text.match(/^\[([ xX])\]\s*(.*)$/);
       if (box) { checked = box[1] !== ' '; text = box[2].trim(); }
-      const prev = out[out.length - 1];
-      if (b[1].replace(/\t/g, '  ').length >= 2 && prev) { if (text) prev.sub.push(text); continue; }
+      const indented = b[1].replace(/\t/g, '  ').length >= 2;
+      const asSection = !indented && sectionOf(norm(text.replace(/:$/, '')));
+      if (asSection) { setSection(asSection, 0); continue; }
+      const prev = out.length > sectionStart ? out[out.length - 1] : undefined;
+      if (indented && prev) { if (text) prev.sub.push(text); continue; }
       out.push({ section, group, text, raw: b[2].trim(), sub: [], checked });
       continue;
     }
-    // A heading: "## Backlog", "### Acme Bakery", "**Backlog**", "Acme Bakery:". Other text is prose and is skipped.
     const h = rawLine.match(/^\s*(#{1,6})\s+(.*)$/);
-    const bare = norm(clean(rawLine));
-    const plain = !h && rawLine.trim().length <= 60
-      && (/:\s*$/.test(rawLine) || /^\s*(\*\*|__).+(\*\*|__):?\s*$/.test(rawLine) || BACKLOG.test(bare) || DONE.test(bare));
-    if (!h && !plain) continue;
     const name = clean((h ? h[2] : rawLine).replace(/:\s*$/, '').replace(/^\s*(\*\*|__)|(\*\*|__)\s*$/g, '')).replace(/:\s*$/, '');
     const n = norm(name);
-    if (BACKLOG.test(n)) { section = 'backlog'; group = null; }
-    else if (DONE.test(n)) { section = 'done'; group = null; }
-    else if (h && h[1].length <= 2) { section = 'other'; group = null; }
-    else group = name;
+    const sec = sectionOf(n);
+    if (h) {
+      const level = h[1].length;
+      if (sec) setSection(sec, level);
+      else if (level <= sectionLevel) setSection('other', level);
+      else group = name;
+      continue;
+    }
+    const short = rawLine.trim().length <= 60;
+    if (short && sec) { setSection(sec, 0); continue; }
+    const labelled = short && (/:\s*$/.test(rawLine) || /^\s*(\*\*|__).+(\*\*|__):?\s*$/.test(rawLine));
+    if (labelled || (rawLine.trim().length <= 40 && !/[.!?]$/.test(name) && isGroup(name))) { group = name; continue; }
+    // A plain sentence: work in its own right inside a Backlog or Tasks section (pasted reports often have no bullets).
+    if (section !== 'other') out.push({ section, group, text: clean(rawLine.trim()), raw: rawLine.trim(), sub: [], checked: false });
   }
   return out;
 }
@@ -139,10 +157,19 @@ export function rulesFor(
   // Prefer the author's own tasks (or nobody's) when a finished line could match more than one.
   const mineFirst = [...data.tasks].sort((a, b) => Number(b.assignee_id === report.user_id || !b.assignee_id) - Number(a.assignee_id === report.user_id || !a.assignee_id));
 
-  for (const line of readReport(report.body)) {
+  // A line that is just a name ("Acme Bakery", "Acme Bakery website", "BeamX Hub"), not a task that mentions one.
+  const names = [...data.clients.map((c) => key(c.name)), ...data.projects.map((p) => key(p.name))].filter((c) => c.length >= 3);
+  const isGroup = (name: string) => {
+    const k = key(name);
+    const words = k.split(' ').length;
+    if (words > 4) return false;
+    if (/^(beamx|internal)\b/.test(k)) return words <= 3;
+    return names.some((c) => (k === c || k.startsWith(`${c} `)) && words - c.split(' ').length <= 1);
+  };
+  for (const line of readReport(report.body, isGroup)) {
     if (items.length >= 40) break;
     if (PLACEHOLDER.has(norm(line.text))) continue;
-    const reason = line.raw.slice(0, 500);
+    const reason = line.text.slice(0, 500);
 
     // A trailing note like "(Acme Bakery, in progress, due 5 Dec)", as Hub's own draft writes them.
     let text = line.text;

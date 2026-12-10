@@ -1,3 +1,4 @@
+import { DocEditor } from '@/components/DocEditor';
 import { ActionForm, SubmitButton } from '@/components/forms';
 import { saveReport } from './actions';
 
@@ -23,10 +24,11 @@ export function ReportForm({ id, week, body, fromHub }: { id?: number; week?: st
       )}
       <div className="field">
         <label htmlFor="body">Report</label>
-        <textarea id="body" name="body" rows={24} className="mono" defaultValue={body} />
+        {fromHub && <span className="hint"><strong>Hub started this from your tasks and work log since last Monday.</strong> Add anything else you did, then save.</span>}
+        <DocEditor id="body" name="body" defaultValue={body} label="Report" placeholder="Write your report, or paste it from Word or Google Docs." />
         <span className="hint">
-          {fromHub && <><strong>Hub started this from your tasks and work log since last Monday.</strong> Add anything else you did, then save. </>}
-          You can paste your report from Word or Google Docs as it is. <code>## Heading</code> · <code>### Project</code> · <code>- item</code> · <code>**bold**</code>.
+          Pasting from Word or Google Docs keeps your headings and lists. Put next steps under a <strong>Backlog</strong> heading
+          and Hub offers to turn them into tasks.
         </span>
       </div>
       <div><SubmitButton pending="Saving…">{id ? 'Save changes' : 'Save report'}</SubmitButton></div>

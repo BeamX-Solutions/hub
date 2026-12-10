@@ -14,9 +14,9 @@ export default async function EditWeeklyReport({ params }: { params: Promise<{ i
   if (!r) notFound();
   if (r.user_id !== me.id) redirect(`/team/weekly/${r.id}`);
   return (
-    <div className="narrow-form">
+    <div className="narrow-form doc-form">
       <PageHead title="Edit your weekly report" crumbs={<><Link href="/team/weekly">Weekly reports</Link> / <Link href={`/team/weekly/${r.id}`}>{weekLabel(r.week_of)}</Link></>} />
-      <div className="card"><div className="card__body"><ReportForm id={r.id} body={r.body} /></div></div>
+      <ReportForm id={r.id} body={r.body} />
     </div>
   );
 }
