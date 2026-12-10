@@ -165,15 +165,18 @@ export type NewSuggestion = {
   client_id: number | null; task_id: number | null; assignee_id: number | null; due_on: string | null; priority: Priority;
 };
 
-/** Replaces the report's pending suggestions with a fresh set. Applied and dismissed ones stay as a record. */
-export async function replaceSuggestions(reportId: number, items: NewSuggestion[]) {
+/**
+ * Replaces the report's pending suggestions with a fresh set. Applied and dismissed ones stay as a record.
+ * `byClaude` marks the report as read by Claude (suggested_at); Hub's own rules (lib/report-rules.ts) leave it alone.
+ */
+export async function replaceSuggestions(reportId: number, items: NewSuggestion[], byClaude = true) {
   await db().begin(async (sql) => {
     await sql`delete from report_suggestions where report_id = ${reportId} and status = 'pending'`;
     for (const s of items) {
       await sql`insert into report_suggestions (report_id, kind, title, detail, reason, client_id, task_id, assignee_id, due_on, priority)
                 values (${reportId}, ${s.kind}, ${s.title}, ${s.detail}, ${s.reason}, ${s.client_id}, ${s.task_id}, ${s.assignee_id}, ${s.due_on}, ${s.priority})`;
     }
-    await sql`update weekly_reports set suggested_at = now() where id = ${reportId}`;
+    if (byClaude) await sql`update weekly_reports set suggested_at = now() where id = ${reportId}`;
   });
 }
 
@@ -220,22 +223,40 @@ export async function applySuggestion(s: Suggestion, e: SuggestionEdits, me: { i
     return { ok: 'Added to the client’s work log.' };
   }
 
+  const id = await taskFromReport({ ...e, detail: s.detail, showToClient: true }, me, report);
+  await sql`update report_suggestions set result_task_id = ${id} where id = ${s.id}`;
+  return { ok: `Task created: “${e.title}”.` };
+}
+
+type ReportTask = Omit<SuggestionEdits, 'showToClient'> & { detail: string | null; showToClient: boolean };
+
+/** Creates a task that notes which report it came from, and emails the assignee if someone else assigned it. */
+async function taskFromReport(f: ReportTask, me: { id: number; name: string }, report: WeeklyReport): Promise<number> {
   const source = `From ${report.author_name}’s weekly report (${weekLabel(report.week_of).toLowerCase()}).`;
   const id = await createTask({
-    title: e.title, description: [s.detail, source].filter(Boolean).join('\n\n'), status: 'todo', priority: e.priority,
-    assigneeId: e.assigneeId, clientId: e.clientId, requestId: null, dueOn: e.dueOn, showToClient: true, createdBy: me.id,
+    title: f.title, description: [f.detail, source].filter(Boolean).join('\n\n'), status: 'todo', priority: f.priority,
+    assigneeId: f.assigneeId, clientId: f.clientId, requestId: null, dueOn: f.dueOn, showToClient: f.showToClient, createdBy: me.id,
   });
-  await sql`update report_suggestions set result_task_id = ${id} where id = ${s.id}`;
-  if (e.assigneeId && e.assigneeId !== me.id) {
+  if (f.assigneeId && f.assigneeId !== me.id) {
     await sendMail({
-      to: (await userEmail(e.assigneeId)) ?? [],
-      subject: `[BeamX Hub] Assigned to you: ${e.title}`,
-      heading: e.title,
+      to: (await userEmail(f.assigneeId)) ?? [],
+      subject: `[BeamX Hub] Assigned to you: ${f.title}`,
+      heading: f.title,
       lines: [`${me.name} assigned you a task from ${report.author_name}’s weekly report.`],
       action: { label: 'Open task', path: `/team/tasks/${id}` },
     });
   }
-  return { ok: `Task created: “${e.title}”.` };
+  return id;
+}
+
+/** "Add a task" on a report page: makes the task and records it with the report's applied suggestions. */
+export async function addTaskFromReport(f: ReportTask, me: { id: number; name: string }, report: WeeklyReport): Promise<number> {
+  const id = await taskFromReport(f, me, report);
+  await db()`insert into report_suggestions (report_id, kind, title, detail, client_id, assignee_id, due_on, priority, status,
+                                             result_task_id, decided_by, decided_at)
+             values (${report.id}, 'create_task', ${f.title}, ${f.detail}, ${f.clientId}, ${f.assigneeId}, ${f.dueOn}, ${f.priority},
+                     'applied', ${id}, ${me.id}, now())`;
+  return id;
 }
 
 /** On Mondays, emails each team member who hasn't written this week's report yet. Sent once per week. */

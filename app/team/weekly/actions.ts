@@ -7,10 +7,11 @@ import { getClient } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { PRIORITIES } from '@/lib/labels';
 import { aiOn, suggestFromReport } from '@/lib/report-ai';
+import { suggestByRules } from '@/lib/report-rules';
 import { getUser } from '@/lib/users';
 import { firstError, v } from '@/lib/validation';
 import {
-  applySuggestion, createReport, deleteReport, dismissSuggestion, getReport, getSuggestion, listSuggestions, mondayOf,
+  addTaskFromReport, applySuggestion, createReport, deleteReport, dismissSuggestion, getReport, getSuggestion, listSuggestions, mondayOf,
   replaceSuggestions, reportFor, thisMonday, updateReport, type Suggestion, type SuggestionEdits, type WeeklyReport,
 } from '@/lib/weekly';
 
@@ -27,6 +28,15 @@ const revalidate = (id?: number) => {
   if (id) revalidatePath(`/team/weekly/${id}`);
 };
 
+/** Reads the report with Hub's own rules (no Claude) and replaces its pending suggestions. Returns how many it found. */
+async function readWithRules(id: number): Promise<number> {
+  const r = await getReport(id);
+  if (!r) return 0;
+  const items = await suggestByRules(r);
+  await replaceSuggestions(r.id, items, false);
+  return items.length;
+}
+
 /** Writes a new report, or saves an edit to your own. */
 export async function saveReport(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
@@ -40,8 +50,9 @@ export async function saveReport(_prev: FormState, form: FormData): Promise<Form
     if (!r) return fail('That report has been deleted.');
     if (r.user_id !== me.id) return fail('Only the person who wrote a report can edit it.');
     await updateReport(id, parsed.data);
+    const found = await readWithRules(id);
     revalidate(id);
-    redirect(`/team/weekly/${id}?saved=1`);
+    redirect(`/team/weekly/${id}?saved=1&found=${found}`);
   }
 
   const day = String(form.get('week') ?? '');
@@ -53,8 +64,9 @@ export async function saveReport(_prev: FormState, form: FormData): Promise<Form
     const existing = await reportFor(me.id, week);
     return fail(`You already have a report for that week. Open it from the list to edit it${existing ? ` (report ${existing.id})` : ''}.`);
   }
+  const found = await readWithRules(newId);
   revalidate(newId);
-  redirect(`/team/weekly/${newId}?saved=1`);
+  redirect(`/team/weekly/${newId}?saved=1&found=${found}`);
 }
 
 export async function deleteReportAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -82,6 +94,47 @@ export async function suggestActions(_prev: FormState, form: FormData): Promise<
   return success(out.items.length
     ? `Claude suggested ${out.items.length} change${out.items.length === 1 ? '' : 's'}. Check each one, then apply or dismiss it.`
     : 'Claude found nothing to change in Hub for this report.');
+}
+
+/** Reads the report again with Hub's own rules, e.g. for a report written before they existed. */
+export async function checkReport(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const r = await getReport(Number(form.get('id')));
+  if (!r) return fail('That report has been deleted.');
+  if (!canManage(r, me)) return fail('Only the author or an admin can do this.');
+  const found = await readWithRules(r.id);
+  revalidate(r.id);
+  redirect(`/team/weekly/${r.id}?did=checked&n=${found}`);
+}
+
+/** "Add a task" on the report page, for anything the suggestions missed. */
+export async function addReportTask(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const r = await getReport(Number(form.get('id')));
+  if (!r) return fail('That report has been deleted.');
+  if (!canManage(r, me)) return fail('Only the author or an admin can add tasks from this report.');
+  const parsed = z.object({
+    title: v.title, dueOn: v.dueOn, priority: z.enum(PRIORITIES, { message: 'Choose a priority.' }),
+    detail: z.string().trim().max(4000, 'Keep the details under 4,000 characters.'),
+  }).safeParse({
+    title: form.get('title') ?? '', dueOn: form.get('dueOn') ?? '', priority: form.get('priority') ?? 'normal', detail: form.get('detail') ?? '',
+  });
+  if (!parsed.success) return fail(firstError(parsed.error));
+  const clientId = intOrNull(form, 'clientId');
+  if (clientId && !(await getClient(clientId))) return fail('That client no longer exists.');
+  const assigneeId = intOrNull(form, 'assigneeId');
+  if (assigneeId) {
+    const a = await getUser(assigneeId);
+    if (!a || a.kind !== 'staff' || !a.active) return fail('Choose an active team member to assign it to.');
+  }
+  await addTaskFromReport({
+    title: parsed.data.title, detail: parsed.data.detail || null, dueOn: parsed.data.dueOn, priority: parsed.data.priority,
+    clientId, assigneeId, showToClient: form.get('showToClient') === 'on',
+  }, me, r);
+  revalidate(r.id);
+  revalidatePath('/team/tasks');
+  revalidatePath('/team');
+  redirect(`/team/weekly/${r.id}?did=created`);
 }
 
 /** Reads the fields a person may change on a suggestion before applying it. */

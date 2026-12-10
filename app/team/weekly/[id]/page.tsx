@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ActionForm, ConfirmButton, SubmitButton } from '@/components/forms';
+import { ActionForm, ConfirmButton, QuickForm, SubmitButton } from '@/components/forms';
 import { Markdown } from '@/components/Markdown';
 import { Empty, PageHead } from '@/components/ui';
 import { staffPage } from '@/lib/auth';
@@ -10,7 +10,7 @@ import { PRIORITIES, priorityLabel } from '@/lib/labels';
 import { aiOn } from '@/lib/report-ai';
 import { listStaff } from '@/lib/users';
 import { getReport, listSuggestions, weekLabel, type Suggestion } from '@/lib/weekly';
-import { applyAllSuggestions, decideSuggestion, deleteReportAction, suggestActions } from '../actions';
+import { addReportTask, applyAllSuggestions, checkReport, decideSuggestion, deleteReportAction, suggestActions } from '../actions';
 
 export const metadata = { title: 'Weekly report' };
 // Asking Claude for suggestions can take a while on a long report.
@@ -101,18 +101,21 @@ function Decided({ s }: { s: Suggestion }) {
 }
 
 export default async function WeeklyReportView({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; did?: string; n?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; found?: string; did?: string; n?: string }>;
 }) {
   const me = await staffPage();
   const id = Number((await params).id);
   const r = Number.isInteger(id) && id > 0 ? await getReport(id) : null;
   if (!r) notFound();
-  const { saved, did, n } = await searchParams;
+  const { saved, found, did, n } = await searchParams;
   const count = Math.max(0, Math.min(99, Number(n) || 0));
+  const foundCount = Math.max(0, Math.min(99, Number(found) || 0));
+  const foundText = (k: number) => (k ? `Hub found ${k} possible update${k === 1 ? '' : 's'} in it: check them on the right.` : '');
   const didText: Record<string, string> = {
     created: 'Task created and added to the board.', done: 'Task marked as done.', logged: 'Added to the client’s work log.',
     dismissed: 'Suggestion dismissed.', stale: 'That suggestion had already been dealt with.',
     all: `Applied ${count} suggestion${count === 1 ? '' : 's'}.`,
+    checked: count ? foundText(count) : 'Hub found nothing new to add from this report.',
   };
   const mine = r.user_id === me.id;
   const manage = mine || me.isAdmin;
@@ -129,7 +132,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
         {mine && <Link href={`/team/weekly/${r.id}/edit`} className="btn btn--ghost">Edit</Link>}
       </PageHead>
       {did && didText[did] && <p className="notice" role="status" style={{ marginBottom: 14 }}>{didText[did]}</p>}
-      {saved && <p className="notice" role="status" style={{ marginBottom: 14 }}>Report saved.{manage && ai && !r.suggested_at ? ' Next: ask Claude what to update in Hub.' : ''}</p>}
+      {saved && <p className="notice" role="status" style={{ marginBottom: 14 }}>Report saved. {foundText(foundCount) || (manage && ai && !r.suggested_at ? 'Next: ask Claude what to update in Hub.' : '')}</p>}
 
       <div className="grid2 weekly-grid">
         <article className="card wiki-page">
@@ -143,20 +146,36 @@ export default async function WeeklyReportView({ params, searchParams }: {
               {pending.length > 0 && <span className="small faint">{pending.length} to check</span>}
             </div>
             <div className="card__body stack">
-              {!ai ? (
-                <p className="small muted">Claude can read this report and suggest tasks to create, tasks to mark done and client work to log. An admin needs to add an <code>ANTHROPIC_API_KEY</code> to turn it on.</p>
-              ) : !manage ? (
-                <p className="small muted">{r.author_name} or an admin can ask Claude to turn this report into tasks and work log entries.</p>
+              {!manage ? (
+                <p className="small muted">{r.author_name} or an admin can turn this report into tasks.</p>
               ) : (
-                <ActionForm action={suggestActions} reset={false} className="form form--tight">
-                  <input type="hidden" name="id" value={r.id} />
+                <>
                   <p className="small muted">
-                    {r.suggested_at
-                      ? `Claude read this report ${timeAgo(r.suggested_at)}. Run it again after editing the report; it replaces the suggestions you haven't dealt with yet.`
-                      : 'Claude reads the report and suggests tasks to create, open tasks to mark done and client work to log. Nothing changes until you apply it.'}
+                    When the report is saved, Hub reads its <strong>Backlog</strong> and <strong>Tasks</strong> sections.
+                    New backlog items become tasks to create, and finished work that matches an open task can be marked done.
+                    Nothing changes until you apply it.
                   </p>
-                  <div><SubmitButton className={r.suggested_at ? 'btn btn--ghost btn--sm' : 'btn btn--sm'} pending="Claude is reading the report…">{r.suggested_at ? 'Suggest again' : 'Suggest updates with Claude'}</SubmitButton></div>
-                </ActionForm>
+                  <div className="row">
+                    <QuickForm action={checkReport}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <SubmitButton className="btn btn--ghost btn--sm" pending="Checking…">Check the report again</SubmitButton>
+                    </QuickForm>
+                    {ai && (
+                      <ActionForm action={suggestActions} reset={false} className="row">
+                        <input type="hidden" name="id" value={r.id} />
+                        <SubmitButton className="btn btn--ghost btn--sm" pending="Claude is reading the report…">{r.suggested_at ? 'Suggest again with Claude' : 'Suggest updates with Claude'}</SubmitButton>
+                      </ActionForm>
+                    )}
+                  </div>
+                  {ai && (
+                    <p className="small faint">
+                      {r.suggested_at
+                        ? `Claude read this report ${timeAgo(r.suggested_at)}. `
+                        : 'Claude reads the whole report, matches clients and dates, and suggests work to log too. '}
+                      Either check replaces the suggestions you haven&rsquo;t dealt with yet.
+                    </p>
+                  )}
+                </>
               )}
             </div>
             {pending.length > 0 && (
@@ -176,10 +195,45 @@ export default async function WeeklyReportView({ params, searchParams }: {
                 )}
               </>
             )}
-            {ai && manage && r.suggested_at && pending.length === 0 && decided.length === 0 && (
-              <div className="card__body"><Empty>Nothing to update from this report.</Empty></div>
+            {manage && pending.length === 0 && decided.length === 0 && (
+              <div className="card__body"><Empty>Nothing to update yet. Put next steps under a <code>## Backlog</code> heading, or add a task below.</Empty></div>
             )}
           </div>
+
+          {manage && (
+            <div className="card">
+              <div className="card__body">
+                <details className="disclosure">
+                  <summary><span className="btn btn--ghost btn--sm">Add a task from this report</span></summary>
+                  <ActionForm action={addReportTask} reset={false} className="form form--tight">
+                    <input type="hidden" name="id" value={r.id} />
+                    <input name="title" required minLength={3} maxLength={160} placeholder="What needs doing" aria-label="Title" />
+                    <div className="fields2">
+                      <select name="clientId" defaultValue="" aria-label="Client">
+                        <option value="">Internal (no client)</option>
+                        {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                      <select name="assigneeId" defaultValue={activeStaff.some((u) => u.id === r.user_id) ? r.user_id : ''} aria-label="Assign to">
+                        <option value="">Unassigned</option>
+                        {activeStaff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="fields2">
+                      <input type="date" name="dueOn" aria-label="Due date" />
+                      <select name="priority" defaultValue="normal" aria-label="Priority">
+                        {PRIORITIES.map((p) => <option key={p} value={p}>{priorityLabel[p]}</option>)}
+                      </select>
+                    </div>
+                    <textarea name="detail" rows={3} maxLength={4000} placeholder="Details (optional)" aria-label="Details" />
+                    <label className="check small">
+                      <input type="checkbox" name="showToClient" defaultChecked /> When done, show it in the client&rsquo;s work log
+                    </label>
+                    <div><SubmitButton className="btn btn--sm" pending="Adding…">Add task</SubmitButton></div>
+                  </ActionForm>
+                </details>
+              </div>
+            </div>
+          )}
 
           {decided.length > 0 && (
             <div className="card">
