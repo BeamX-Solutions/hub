@@ -36,6 +36,10 @@ function MilestoneFields({ m }: { m?: Milestone }) {
         <textarea id={id('m-desc')} name="description" rows={2} maxLength={1000} defaultValue={m?.description}
           placeholder="e.g. Homepage and product page designs, signed off by the client" />
       </div>
+      <label className="check small">
+        <input type="checkbox" name="showToClient" defaultChecked={m?.show_to_client ?? true} />
+        Show to the client (name, description and dates in their portal; never the tasks)
+      </label>
     </>
   );
 }
@@ -109,6 +113,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                           <div className="row">
                             <strong>{m.name}</strong>
                             <span className={`badge badge--${stateTone[state]}`}>{milestoneStateLabel[state]}</span>
+                            {!m.show_to_client && <span className="badge badge--plain" title="Not shown in the client's portal">Team only</span>}
                             {m.due_on && <DueDate due={m.due_on} done={state === 'done'} />}
                           </div>
                           {m.description && <p className="small muted pre" style={{ marginTop: 4 }}>{m.description}</p>}
@@ -131,6 +136,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                           <input type="hidden" name="id" value={m.id} />
                           <input type="hidden" name="done" value={m.completed_at ? '0' : '1'} />
                           <SubmitButton className={`btn btn--sm${readyToClose(m) ? '' : ' btn--ghost'}`} pending="Saving…">{m.completed_at ? 'Reopen' : 'Mark done'}</SubmitButton>
+                          {!m.completed_at && m.show_to_client && (
+                            <label className="check small"><input type="checkbox" name="notify" /> Email {client.name}</label>
+                          )}
                         </ActionForm>
                         <QuickForm action={moveMilestoneAction} className="inline-form">
                           <input type="hidden" name="id" value={m.id} />

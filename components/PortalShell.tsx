@@ -31,6 +31,7 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
           <nav className="topbar__nav" aria-label="Main">
             <NavLink href="/portal" exact className="topnav-link">Overview</NavLink>
             <NavLink href="/portal/requests" className="topnav-link">Requests</NavLink>
+            <NavLink href="/portal/projects" className="topnav-link">Projects</NavLink>
             <NavLink href="/portal/activity" className="topnav-link">Work log</NavLink>
             <NavLink href="/portal/status" className="topnav-link">Status</NavLink>
             <NavLink href="/portal/reports" className="topnav-link">Reports</NavLink>

@@ -725,3 +725,6 @@ create index if not exists plan_template_tasks_milestone on plan_template_tasks 
 alter table plan_templates enable row level security;
 alter table plan_template_milestones enable row level security;
 alter table plan_template_tasks enable row level security;
+
+-- Templates remember whether each milestone is shown to the client (team-only steps such as internal QA stay hidden).
+alter table plan_template_milestones add column if not exists show_to_client boolean not null default true;

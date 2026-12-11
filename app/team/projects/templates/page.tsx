@@ -31,7 +31,7 @@ export default async function TemplatesPage() {
                 <div className="plan__head">
                   <span className="plan__n" aria-hidden="true">{i + 1}</span>
                   <div className="grow">
-                    <div className="row"><strong>{m.name}</strong><span className="small faint">{after(m.offset_days)}</span></div>
+                    <div className="row"><strong>{m.name}</strong><span className="small faint">{after(m.offset_days)}</span>{!m.show_to_client && <span className="badge badge--plain">Team only</span>}</div>
                     {m.description && <p className="small muted pre" style={{ marginTop: 4 }}>{m.description}</p>}
                   </div>
                 </div>

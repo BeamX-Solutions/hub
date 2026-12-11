@@ -9,7 +9,7 @@ export type TemplateSummary = { id: number; name: string; milestones: number; ta
 export type Template = {
   id: number;
   name: string;
-  milestones: { id: number; name: string; description: string; offset_days: number | null; tasks: string[] }[];
+  milestones: { id: number; name: string; description: string; offset_days: number | null; show_to_client: boolean; tasks: string[] }[];
 };
 
 export async function listTemplates(): Promise<TemplateSummary[]> {
@@ -25,8 +25,8 @@ export async function getTemplate(id: number): Promise<Template | null> {
   const sql = db();
   const [t] = await sql<{ id: number; name: string }[]>`select id, name from plan_templates where id = ${id}`;
   if (!t) return null;
-  const ms = await sql<{ id: number; name: string; description: string; offset_days: number | null }[]>`
-    select id, name, description, offset_days from plan_template_milestones where template_id = ${id} order by position, id`;
+  const ms = await sql<{ id: number; name: string; description: string; offset_days: number | null; show_to_client: boolean }[]>`
+    select id, name, description, offset_days, show_to_client from plan_template_milestones where template_id = ${id} order by position, id`;
   const tasks = await sql<{ template_milestone_id: number; title: string }[]>`
     select k.template_milestone_id, k.title from plan_template_tasks k join plan_template_milestones m on m.id = k.template_milestone_id
     where m.template_id = ${id} order by k.position, k.id`;
@@ -49,12 +49,12 @@ export async function saveTemplate(projectId: number, name: string, byUserId: nu
       [{ id }] = await sql`insert into plan_templates (name, created_by) values (${name}, ${byUserId}) returning id`;
     }
     const [{ base }] = await sql`select min((created_at at time zone 'Africa/Lagos')::date) as base from milestones where project_id = ${projectId}`;
-    const ms = await sql<{ id: number; name: string; description: string; offset_days: number | null }[]>`
-      select id, name, description, case when due_on is null then null else greatest(due_on - ${base}::date, 0) end as offset_days
+    const ms = await sql<{ id: number; name: string; description: string; offset_days: number | null; show_to_client: boolean }[]>`
+      select id, name, description, show_to_client, case when due_on is null then null else greatest(due_on - ${base}::date, 0) end as offset_days
       from milestones where project_id = ${projectId} order by position, id`;
     for (const [i, m] of ms.entries()) {
-      const [tm] = await sql`insert into plan_template_milestones (template_id, position, name, description, offset_days)
-                             values (${id}, ${i + 1}, ${m.name}, ${m.description}, ${m.offset_days}) returning id`;
+      const [tm] = await sql`insert into plan_template_milestones (template_id, position, name, description, offset_days, show_to_client)
+                             values (${id}, ${i + 1}, ${m.name}, ${m.description}, ${m.offset_days}, ${m.show_to_client}) returning id`;
       const titles = await sql<{ title: string }[]>`select title from tasks where milestone_id = ${m.id} order by created_at, id`;
       for (const [j, k] of titles.entries()) {
         await sql`insert into plan_template_tasks (template_milestone_id, position, title) values (${tm.id}, ${j + 1}, ${k.title})`;
@@ -77,8 +77,8 @@ export async function applyTemplate(projectId: number, templateId: number, start
     let tasks = 0;
     for (const [i, m] of t.milestones.entries()) {
       const [row] = await sql`
-        insert into milestones (project_id, position, name, description, due_on)
-        values (${projectId}, ${last + i + 1}, ${m.name}, ${m.description},
+        insert into milestones (project_id, position, name, description, show_to_client, due_on)
+        values (${projectId}, ${last + i + 1}, ${m.name}, ${m.description}, ${m.show_to_client},
                 ${startOn && m.offset_days != null ? sql`${startOn}::date + ${m.offset_days}::int` : null})
         returning id`;
       for (const title of m.tasks) {

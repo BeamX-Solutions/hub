@@ -12,17 +12,19 @@ import { UptimeBadge } from '@/components/UptimeBadge';
 import { fmtPct, listMonitors } from '@/lib/uptime';
 import { dayStr, perLabel, plansForClient } from '@/lib/plans';
 import { fmtDayYear, fmtMoney } from '@/lib/format';
+import { clientPlans } from '@/lib/milestones';
 
 export const metadata = { title: 'Overview' };
 
 export default async function PortalHome() {
   const me = await clientPage();
-  const [open, activity, renewals, sites, plans] = await Promise.all([
+  const [open, activity, renewals, sites, plans, projectPlans] = await Promise.all([
     listRequestsForClient(me.clientId, OPEN_REQUEST_STATUSES),
     clientActivity(me.clientId, { visibleOnly: true, limit: 12 }),
     listRenewals({ clientId: me.clientId, clientView: true }),
     listMonitors({ clientId: me.clientId, clientView: true }),
     plansForClient(me.clientId),
+    clientPlans(me.clientId),
   ]);
   const waiting = open.filter((r) => r.status === 'awaiting_client');
 
@@ -68,6 +70,27 @@ export default async function PortalHome() {
           </div>
         </div>
         <div className="stack">
+          {projectPlans.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Your projects</h2><Link href="/portal/projects" className="small">See the plans</Link></div>
+              <ul className="list">
+                {projectPlans.map((p) => {
+                  const done = p.milestones.filter((m) => m.completed_at).length;
+                  const now = p.milestones.find((m) => !m.completed_at);
+                  return (
+                    <li key={p.project_id}>
+                      <div className="row row--between">
+                        <Link href="/portal/projects" className="item-title">{p.project_name}</Link>
+                        <span className="small muted nowrap">{done} of {p.milestones.length} done</span>
+                      </div>
+                      <span className="meter meter--wide" aria-hidden="true"><span style={{ width: `${Math.round((done / p.milestones.length) * 100)}%` }} /></span>
+                      <div className="meta">{now ? <>Next: {now.name}{now.due_on && <>, target {fmtDayYear(now.due_on)}</>}</> : 'All done'}</div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           {plans.map((p) => (
             <div className="card" key={p.id}>
               <div className="card__head"><h2>Your plan: {p.name}</h2></div>

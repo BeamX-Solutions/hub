@@ -1112,6 +1112,7 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 .plan__item--done .plan__n { background: var(--ok-soft); color: var(--ok); }
 .plan__progress { flex: none; display: grid; gap: 4px; justify-items: end; min-width: 110px; }
 .meter { display: block; width: 110px; height: 6px; border-radius: 3px; background: var(--grey-soft); overflow: hidden; }
+.meter--wide { width: 100%; margin: 8px 0 4px; }
 .meter > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
 .plan__item--done .meter > span { background: var(--ok); }
 .plan__ready { margin: 0 0 0 38px; padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); }

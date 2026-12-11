@@ -58,7 +58,7 @@ export async function reportData(clientId: number, month: string, withTime: bool
       select a.*, c.name as client_name, u.name as actor_name, u.kind as actor_kind, rq.title as request_title
       from activity a left join clients c on c.id = a.client_id left join users u on u.id = a.actor_id
       left join requests rq on rq.id = a.request_id
-      where a.client_id = ${clientId} and a.client_visible and a.kind in ('task_done', 'work_logged', 'renewed')
+      where a.client_id = ${clientId} and a.client_visible and a.kind in ('task_done', 'work_logged', 'renewed', 'milestone_done')
         and ${day('a.created_at')} between ${from} and ${to}
       order by a.created_at`,
     sql`select count(*)::int as opened from requests where client_id = ${clientId} and ${day('created_at')} between ${from} and ${to}`,
@@ -115,7 +115,7 @@ export async function reportsOverview(month: string): Promise<OverviewRow[]> {
   const { from, to } = monthBounds(month);
   return sql<OverviewRow[]>`
     select c.id as client_id, c.name as client_name,
-      (select count(*)::int from activity a where a.client_id = c.id and a.client_visible and a.kind in ('task_done', 'work_logged', 'renewed')
+      (select count(*)::int from activity a where a.client_id = c.id and a.client_visible and a.kind in ('task_done', 'work_logged', 'renewed', 'milestone_done')
          and (a.created_at at time zone 'Africa/Lagos')::date between ${from} and ${to}) as work,
       (select count(*)::int from requests q where q.client_id = c.id and q.status = 'done'
          and (q.closed_at at time zone 'Africa/Lagos')::date between ${from} and ${to}) as completed,

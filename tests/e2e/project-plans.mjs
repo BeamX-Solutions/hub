@@ -102,7 +102,7 @@ const doneForm = (id) => (r.html.match(/<form[\s\S]*?<\/form>/g) ?? []).find((f)
 x = await staff.submit(page, r.html, doneForm(design.id), {});
 ms = await milestones();
 t.check('Mark done closes it', ms[0]?.completed_at && /Design is done/.test(msg(x.html)), msg(x.html));
-const [act] = await sql`select client_visible from activity where kind = 'milestone_done' and client_id = ${acme.id} and summary like ${`%${project.name}%Design`} order by id desc limit 1`;
+const [act] = await sql`select client_visible from activity where kind = 'milestone_done' and client_id = ${acme.id} and summary = ${`${project.name}: Design finished`} order by id desc limit 1`;
 t.check("it is in the client's activity, for the team only", act && act.client_visible === false);
 r = await staff.get(page);
 t.check('the page shows it done with who did it', designBlock().includes('Done') && designBlock().includes('Marked done by') && r.html.includes('1 of 3 milestones done'));

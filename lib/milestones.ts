@@ -51,20 +51,20 @@ export async function getMilestone(id: number): Promise<Milestone | null> {
   return row ?? null;
 }
 
-export type MilestoneFields = { name: string; description: string; dueOn: string | null };
+export type MilestoneFields = { name: string; description: string; dueOn: string | null; showToClient: boolean };
 
 /** Adds a milestone at the end of the plan. */
 export async function createMilestone(projectId: number, f: MilestoneFields): Promise<number> {
   const [row] = await db()`
-    insert into milestones (project_id, position, name, description, due_on)
+    insert into milestones (project_id, position, name, description, due_on, show_to_client)
     values (${projectId}, (select coalesce(max(position), 0) + 1 from milestones where project_id = ${projectId}),
-            ${f.name}, ${f.description}, ${f.dueOn})
+            ${f.name}, ${f.description}, ${f.dueOn}, ${f.showToClient})
     returning id`;
   return row.id as number;
 }
 
 export async function updateMilestone(id: number, f: MilestoneFields) {
-  await db()`update milestones set name = ${f.name}, description = ${f.description}, due_on = ${f.dueOn} where id = ${id}`;
+  await db()`update milestones set name = ${f.name}, description = ${f.description}, due_on = ${f.dueOn}, show_to_client = ${f.showToClient} where id = ${id}`;
 }
 
 /** Swaps a milestone with the one before or after it. Positions are renumbered 1, 2, 3... first, so gaps don't matter. */
@@ -146,4 +146,32 @@ export async function milestonesDue(days = 14): Promise<DueMilestone[]> {
       and m.due_on <= (now() at time zone 'Africa/Lagos')::date + ${days}::int
       and p.status = 'active' and c.status <> 'archived'
     order by m.due_on, lower(c.name), m.position`;
+}
+
+// ---- The client's view (portal) ----
+
+export type ClientPlan = {
+  project_id: number;
+  project_name: string;
+  milestones: { id: number; name: string; description: string; due_on: Date | null; completed_at: Date | null; started: boolean }[];
+};
+
+/**
+ * The plans a client sees in the portal: their active projects' milestones that are shown to the client, in order.
+ * Scoped to the client in the SQL. Names, descriptions, dates and state only: never tasks, people or notes.
+ */
+export async function clientPlans(clientId: number): Promise<ClientPlan[]> {
+  const rows = await db()<(ClientPlan['milestones'][number] & { project_id: number; project_name: string })[]>`
+    select p.id as project_id, p.name as project_name, m.id, m.name, m.description, m.due_on, m.completed_at,
+      exists (select 1 from tasks t where t.milestone_id = m.id and t.status in ('in_progress', 'review', 'done')) as started
+    from milestones m join projects p on p.id = m.project_id
+    where p.client_id = ${clientId} and p.status = 'active' and m.show_to_client
+    order by lower(p.name), p.id, m.position, m.id`;
+  const out: ClientPlan[] = [];
+  for (const { project_id, project_name, ...m } of rows) {
+    let p = out.at(-1);
+    if (!p || p.project_id !== project_id) out.push(p = { project_id, project_name, milestones: [] });
+    p.milestones.push(m);
+  }
+  return out;
 }

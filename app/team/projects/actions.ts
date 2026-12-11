@@ -3,10 +3,13 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
 import { requireStaff } from '@/lib/auth';
+import { sendMail } from '@/lib/email';
+import { fmtDayYear } from '@/lib/format';
+import { clientEmails } from '@/lib/notify';
 import { getProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import {
-  createMilestone, deleteMilestone, getMilestone, moveMilestone, setMilestoneDone, updateMilestone, type MilestoneFields,
+  createMilestone, deleteMilestone, getMilestone, listMilestones, moveMilestone, setMilestoneDone, updateMilestone, type MilestoneFields,
 } from '@/lib/milestones';
 import { applyTemplate, deleteTemplate, describeAdded, getTemplate, renameTemplate, saveTemplate } from '@/lib/plan-templates';
 import { firstError, v } from '@/lib/validation';
@@ -21,7 +24,7 @@ const milestoneSchema = z.object({
 
 function readMilestone(form: FormData): MilestoneFields | string {
   const parsed = milestoneSchema.safeParse(Object.fromEntries(form));
-  return parsed.success ? parsed.data : firstError(parsed.error);
+  return parsed.success ? { ...parsed.data, showToClient: form.get('showToClient') === 'on' } : firstError(parsed.error);
 }
 
 /** The milestone named in the form, if it is on a project that still exists. */
@@ -68,7 +71,10 @@ export async function moveMilestoneAction(_prev: FormState, form: FormData): Pro
   return {};
 }
 
-/** "Mark done" and "Reopen". Finishing a milestone goes in the client's team-only activity. */
+/**
+ * "Mark done" and "Reopen". Finishing a milestone the client can see goes in their work log, and with "Email the
+ * client" ticked their portal users hear about it (and what's next). Everything else is team-only activity.
+ */
 export async function setMilestoneDoneAction(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
   const found = await milestoneFrom(form);
@@ -76,14 +82,34 @@ export async function setMilestoneDoneAction(_prev: FormState, form: FormData): 
   const { m, project } = found;
   const done = form.get('done') === '1';
   if (!(await setMilestoneDone(m.id, done, me.id))) return {};
+  const forClient = done && m.show_to_client;
   await logActivity({
     clientId: project.client_id, actorId: me.id, kind: done ? 'milestone_done' : 'milestone_reopened',
-    summary: `${project.name}: milestone ${done ? 'done' : 'reopened'}: ${m.name}`,
+    summary: done ? `${project.name}: ${m.name} finished` : `${project.name}: ${m.name} reopened`,
+    clientVisible: forClient,
   });
   refresh(project.id, project.client_id);
+  revalidatePath('/portal/projects');
+
+  let emailed = '';
+  if (forClient && form.get('notify') === 'on') {
+    const to = await clientEmails(project.client_id);
+    const next = (await listMilestones(project.id)).find((x) => x.show_to_client && !x.completed_at);
+    await sendMail({
+      to,
+      subject: `[BeamX Hub] ${project.name}: ${m.name} is done`,
+      heading: `${m.name} is done`,
+      lines: [
+        `We've finished ${m.name} on ${project.name}.`,
+        next ? `Next up: ${next.name}${next.due_on ? `, which we're aiming to finish by ${fmtDayYear(next.due_on)}` : ''}.` : `That was the last step in the plan.`,
+      ],
+      action: { label: 'See the plan', path: '/portal/projects' },
+    });
+    emailed = to.length ? ` Emailed ${to.length === 1 ? to[0] : `${to.length} people at the client`}.` : ' Nobody at the client has a portal account, so nobody was emailed.';
+  }
   const open = m.tasks_total - m.tasks_done;
   return success(done
-    ? `${m.name} is done.${open ? ` ${open} of its tasks ${open === 1 ? 'is' : 'are'} still open.` : ''}`
+    ? `${m.name} is done.${forClient ? ' It is in the client\'s work log.' : ''}${emailed}${open ? ` ${open} of its tasks ${open === 1 ? 'is' : 'are'} still open.` : ''}`
     : `${m.name} is open again.`);
 }
 
