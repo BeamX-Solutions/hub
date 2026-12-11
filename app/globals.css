@@ -180,7 +180,8 @@ a.item-title:hover { color: var(--accent); }
 .meta > * + *::before { content: '·'; margin-right: 6px; color: var(--border-strong); }
 .empty { padding: 28px 16px; text-align: center; color: var(--faint); }
 
-.table { width: 100%; border-collapse: collapse; }
+/* Separate (not collapsed) borders: each cell draws its own line. Collapsed ones can drop or half-draw on high-density phone screens. */
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
 .table th { text-align: left; font-size: 12px; font-weight: 600; color: var(--faint); padding: 10px 16px; border-bottom: 1px solid var(--border); }
 .table td { padding: 11px 16px; border-top: 1px solid var(--border); vertical-align: middle; }
 .table tr:first-child td { border-top: 0; }
@@ -926,6 +927,7 @@ textarea.mono { font-size: 13.5px; line-height: 1.55; }
 summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 @media (max-width: 780px) { .invoice__logo { max-width: 100%; } }
 
+.phone-only { display: none; } /* shown by the phone rules below */
 /* ---- Phones: lists, tables and the invoice form ---- */
 @media (max-width: 600px) {
   /* In a list row, the title takes the full width and its badges go underneath, instead of squeezing the title. */
@@ -934,6 +936,10 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
   /* Tables with four or more columns scroll sideways rather than crushing every column. */
   .table-wrap > .table:has(th:nth-child(4)) { min-width: 620px; }
   .table-wrap > .invoice__items { min-width: 520px; }
+  /* .table--stack: only the first column on phones, which then shows the rest itself (.phone-only), so no sideways scroll. */
+  .table-wrap > .table.table--stack:has(th:nth-child(4)) { min-width: 0; }
+  .table--stack th:not(:first-child), .table--stack td:not(:first-child) { display: none; }
+  .phone-only { display: block; }
   /* Invoice lines: description on its own line, quantity and rate side by side. */
   .items-form thead { display: none; }
   .items-form tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-top: 1px solid var(--border); }
