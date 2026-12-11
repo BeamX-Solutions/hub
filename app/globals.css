@@ -733,8 +733,38 @@ section:first-child > .time-day { border-top: 0; }
 a.cal__num { color: inherit; }
 a.cal__num:hover { color: var(--accent); text-decoration: none; }
 .cal-agenda .cal-ev { background: none; padding: 0; border: 0; }
+/* Month / Week switch */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-right: 6px; }
+.seg a { padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg a + a { border-left: 1px solid var(--border); }
+.seg a:hover { text-decoration: none; color: var(--text); }
+.seg a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+/* The week grid: a gutter for the hours, then 7 day columns. */
+.wk { overflow: hidden; }
+.wk__row { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+.wk__head > div { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); border-left: 1px solid var(--border); }
+.wk__head > div:first-child { border-left: 0; }
+.wk__head a { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; color: inherit; }
+.wk__head a:hover { text-decoration: none; color: var(--accent); }
+.wk__dow { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.wk__num { font-size: 15px; font-weight: 600; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; }
+.wk__head .is-today .wk__num { background: var(--accent); color: var(--accent-text); }
+.wk__allday { border-bottom: 1px solid var(--border-strong); }
+.wk__allday > div { padding: 4px; border-left: 1px solid var(--border); min-height: 34px; align-content: start; }
+.wk__allday > .wk__gutter { border-left: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 8px; }
+.wk__body { position: relative; overflow: hidden; }
+.wk__body > .wk__gutter { position: relative; }
+.wk__body > .wk__gutter span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--faint); }
+.wk__body > .wk__gutter span:first-child { transform: none; }
+.wk__col { position: relative; border-left: 1px solid var(--border); background-image: linear-gradient(to bottom, var(--border) 1px, transparent 1px); }
+.wk__col.is-today { background-color: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.wk__ev { position: absolute; align-items: flex-start; overflow: hidden; z-index: 1; box-shadow: 0 0 0 1px var(--surface); }
+.wk__ev .cal-ev__dot { margin-top: 4px; }
+.wk__ev .cal-ev__text { white-space: normal; line-height: 1.25; }
+.wk__now { position: absolute; left: 0; right: 0; height: 2px; background: var(--danger); z-index: 2; }
+.wk__now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 @media (max-width: 780px) {
-  .cal, .cal-legend { display: none; }
+  .cal, .wk, .cal-legend { display: none; }
   .cal-bar__title { min-width: 0; font-size: 17px; }
 }
 
@@ -1142,3 +1172,7 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
   .plan__progress { justify-items: start; margin-left: 38px; }
   .plan__ready, .plan__actions, .plan__item .plan-tasks { margin-left: 0; }
 }
+
+/* The team's next 7 days on a weekly report */
+.workload td, .workload th { padding: 6px 10px; font-size: 13px; }
+.workload tr.is-full td { color: var(--warn); }

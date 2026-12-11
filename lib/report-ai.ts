@@ -5,6 +5,7 @@ import { db } from './db';
 import { todayISO } from './format';
 import { PRIORITIES } from './labels';
 import { weekLabel, type NewSuggestion, type WeeklyReport } from './weekly';
+import { teamWorkload } from './workload';
 
 // Reads a weekly report with Claude and proposes changes to Hub: tasks to create, open tasks to mark done, and client
 // work to log. Nothing is changed here: the suggestions are stored and a person applies or dismisses each one.
@@ -23,7 +24,7 @@ There are four kinds of suggestion:
 - complete_milestone: a milestone in a project plan (listed below) is finished: the report says so, or it finishes the milestone's last open tasks. Set milestone_id, and use the milestone's name as the title. Leave out milestones the report does not clearly finish.
 - log_work: finished work for a client that no open task covers, worth recording in that client's work log. Write one plain sentence in the past tense that the client could read, e.g. "Added SCN change requests to the mobile and web apps." Group closely related bullets into one line; aim for at most three per client.
 
-For create_task, place the task in the project plan when the report makes clear where it belongs: set project_id to the project and milestone_id to the milestone it falls under (usually the project's current, first unfinished milestone, unless the report names another). The client must then be that project's client. Leave both null when unsure or when the project has no plan. For assignee_id, prefer a person the report names as doing the work; otherwise the author, unless the author has no tasks in that milestone and someone else clearly owns it (the milestone's people are listed), in which case suggest that person and say why in assignee_reason (e.g. "has 3 of the tasks in Build"). assignee_reason is an empty string when the suggested person is the author.
+For create_task, place the task in the project plan when the report makes clear where it belongs: set project_id to the project and milestone_id to the milestone it falls under (usually the project's current, first unfinished milestone, unless the report names another). The client must then be that project's client. Leave both null when unsure or when the project has no plan. For assignee_id, prefer a person the report names as doing the work; otherwise the author, unless the author has no tasks in that milestone and someone else clearly owns it (the milestone's people are listed), in which case suggest that person and say why in assignee_reason (e.g. "has 3 of the tasks in Build"). If the person you would suggest (not one the report names) is away 3 or more days in the next week or has less than 8 hours free, suggest whoever has clearly the most free time instead (preferring people with tasks in that milestone), and say why in assignee_reason (e.g. "Obi is away 3 days in the next week; Ada has the most free time (30 h, 2 open tasks)"). assignee_reason is an empty string when the suggested person is the author.
 
 Match the report's project names to the clients listed: names may differ slightly ("Velvet Palms" is the client "Velvet Palm"; a product name may be one of a client's projects). Work on BeamX's own products and website is internal: use client_id null, and never log_work for it. Never invent work the report does not mention, and never propose a task that duplicates an open task. In reason, quote the short phrase from the report that the suggestion comes from. If nothing needs doing, return an empty list.`;
 
@@ -79,7 +80,7 @@ const Out = z.object({
 /** Asks Claude for suggestions. Ids it returns are checked against the database; anything that doesn't fit is dropped or cleared. */
 export async function suggestFromReport(report: WeeklyReport): Promise<{ items: NewSuggestion[] } | { error: string }> {
   const sql = db();
-  const [clients, projects, staff, tasks, milestones] = await Promise.all([
+  const [clients, projects, staff, tasks, milestones, workload] = await Promise.all([
     sql<{ id: number; name: string }[]>`select id, name from clients where status <> 'archived' order by lower(name)`,
     sql<{ id: number; client_id: number; name: string }[]>`select id, client_id, name from projects where status = 'active' order by lower(name)`,
     sql<{ id: number; name: string; role: string }[]>`select id, name, role from users where kind = 'staff' and active order by lower(name)`,
@@ -94,7 +95,9 @@ export async function suggestFromReport(report: WeeklyReport): Promise<{ items: 
            join tasks t on t.id = ta.task_id join users u on u.id = ta.user_id where t.milestone_id = m.id group by u.name order by count(*) desc) x) as people
       from milestones m join projects p on p.id = m.project_id
       where m.completed_at is null and p.status = 'active' order by p.id, m.position, m.id limit 200`,
+    teamWorkload(),
   ]);
+  const load = new Map(workload.map((l) => [l.id, l]));
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
   const staffName = new Map(staff.map((s) => [s.id, s.name]));
 
@@ -114,8 +117,11 @@ export async function suggestFromReport(report: WeeklyReport): Promise<{ items: 
       m.due_on ? m.due_on.toISOString().slice(0, 10) : '', m.people ?? 'nobody',
     ].join(' | ')) : ['(none)']),
     '',
-    'Team (id: name):',
-    ...staff.map((s) => `${s.id}: ${s.name}${s.role === 'admin' ? ' (admin)' : ''}`),
+    'Team, with their next 7 days (id: name | open tasks | due by then | meeting hours | days away | free working hours of 40):',
+    ...staff.map((s) => {
+      const l = load.get(s.id);
+      return [`${s.id}: ${s.name}${s.role === 'admin' ? ' (admin)' : ''}`, ...(l ? [l.openTasks, l.dueSoon, l.meetingHours, l.daysAway, l.freeHours] : [])].join(' | ');
+    }),
     '',
     'Open tasks (id: title | client | assignee | status | due | milestone id):',
     ...(tasks.length ? tasks.map((t) => [

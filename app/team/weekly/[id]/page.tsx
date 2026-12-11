@@ -11,6 +11,7 @@ import { planOptions, type PlanOption } from '@/lib/milestones';
 import { aiOn } from '@/lib/report-ai';
 import { listStaff } from '@/lib/users';
 import { getReport, listSuggestions, weekLabel, type Suggestion } from '@/lib/weekly';
+import { teamWorkload, tooFull } from '@/lib/workload';
 import { addReportTask, applyAllSuggestions, checkReport, decideSuggestion, deleteReportAction, suggestActions } from '../actions';
 
 export const metadata = { title: 'Weekly report' };
@@ -148,7 +149,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
   };
   const mine = r.user_id === me.id;
   const manage = mine || me.isAdmin;
-  const [suggestions, clients, staff, plans] = await Promise.all([listSuggestions(r.id), clientOptions(), listStaff(), planOptions()]);
+  const [suggestions, clients, staff, plans, workload] = await Promise.all([listSuggestions(r.id), clientOptions(), listStaff(), planOptions(), teamWorkload()]);
   const activeStaff = staff.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }));
   const pending = suggestions.filter((s) => s.status === 'pending');
   const decided = suggestions.filter((s) => s.status !== 'pending');
@@ -260,6 +261,27 @@ export default async function WeeklyReportView({ params, searchParams }: {
                   </ActionForm>
                 </details>
               </div>
+            </div>
+          )}
+
+          {manage && workload.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>The team&rsquo;s next 7 days</h2><span className="small faint">free of {workload[0].capacity} h</span></div>
+              <div className="table-wrap">
+                <table className="table workload">
+                  <thead><tr><th>Who</th><th className="num">Open tasks</th><th className="num">Due</th><th className="num">Meetings</th><th className="num">Away</th><th className="num">Free</th></tr></thead>
+                  <tbody>
+                    {workload.map((l) => (
+                      <tr key={l.id} className={tooFull(l) ? 'is-full' : undefined}>
+                        <td>{l.name}</td><td className="num">{l.openTasks}</td><td className="num">{l.dueSoon}</td>
+                        <td className="num">{l.meetingHours} h</td><td className="num">{l.daysAway ? `${l.daysAway} d` : '–'}</td>
+                        <td className="num"><strong>{l.freeHours} h</strong></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="small muted" style={{ padding: '8px 16px 12px' }}>Meetings come from Hub events and people&rsquo;s own calendars (09:00–17:00 on weekdays). When the person Hub would suggest for a new task is away 3 days or more, or has less than a day free, it suggests someone freer.</p>
             </div>
           )}
 

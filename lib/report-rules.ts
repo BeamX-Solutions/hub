@@ -1,5 +1,6 @@
 import 'server-only';
 import { db } from './db';
+import { freest, teamWorkload, tooFull, type Load } from './workload';
 import { todayISO } from './format';
 import type { Priority } from './labels';
 import type { NewSuggestion, WeeklyReport } from './weekly';
@@ -180,6 +181,7 @@ export function rulesFor(
   data: {
     tasks: OpenTask[]; clients: Named[]; projects: { client_id: number; name: string }[]; decided: Decided[];
     plans?: { projects: PlanProject[]; milestones: OpenMilestone[]; people: Person[] };
+    workload?: Load[]; // the team's next 7 days (lib/workload.ts)
   },
   today = todayISO(),
 ): NewSuggestion[] {
@@ -284,6 +286,19 @@ export function rulesFor(
       const person = top && plans.people.find((x) => x.id === top.user_id);
       if (top && person) { assignee = person.id; why = `has ${top.n} of the tasks in ${milestone.name}`; }
     }
+    // Unless the line names them: if that person's coming week is too full, the freest person instead, preferring
+    // people already working on the milestone.
+    const loads = data.workload ?? [];
+    const cur = !named ? loads.find((l) => l.id === assignee) : undefined;
+    const full = cur && tooFull(cur);
+    if (cur && full) {
+      const onMilestone = loads.filter((l) => milestone?.people.some((x) => x.user_id === l.id));
+      const other = freest(onMilestone, cur) ?? freest(loads, cur);
+      if (other) {
+        assignee = other.id;
+        why = `${firstName(cur.name)} ${full}; ${firstName(other.name)} has the most free time (${other.freeHours} h, ${other.openTasks} open task${other.openTasks === 1 ? '' : 's'})`;
+      }
+    }
 
     items.push({
       kind: 'create_task', title, detail: line.sub.length ? line.sub.map((s) => `- ${s}`).join('\n').slice(0, 4000) : null, reason,
@@ -307,10 +322,12 @@ export function rulesFor(
   return items;
 }
 
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
 /** Reads the report against Hub's open tasks, clients and projects, and what was already decided from it. */
 export async function suggestByRules(report: WeeklyReport): Promise<NewSuggestion[]> {
   const sql = db();
-  const [tasks, clients, projects, decided, milestones, people] = await Promise.all([
+  const [tasks, clients, projects, decided, milestones, people, workload] = await Promise.all([
     sql<OpenTask[]>`select id, title, client_id, milestone_id,
       coalesce((select array_agg(user_id) from task_assignees ta where ta.task_id = tasks.id), '{}') as assignee_ids
       from tasks where status <> 'done' order by id`,
@@ -330,6 +347,7 @@ export async function suggestByRules(report: WeeklyReport): Promise<NewSuggestio
       from milestones m join projects p on p.id = m.project_id
       where m.completed_at is null and p.status = 'active'`,
     sql<Person[]>`select id, name from users where kind = 'staff' and active`,
+    teamWorkload(),
   ]);
-  return rulesFor(report, { tasks, clients, projects, decided, plans: { projects, milestones, people } });
+  return rulesFor(report, { tasks, clients, projects, decided, plans: { projects, milestones, people }, workload });
 }

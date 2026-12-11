@@ -24,9 +24,10 @@ export type CalendarEvent = {
  * userId: only that person's tasks, the events they're in or that are for the whole team (nobody in them), and
  * with 'outside' only their own calendar.
  * viewerId: who is looking. Entries from their own calendar come with titles; other people's only as busy times,
- * one entry per person per day, and the SQL never reads anyone else's titles or places.
+ * one entry per person per day (or with busySpans, one per stretch of busy time, for the week grid), and the SQL
+ * never reads anyone else's titles or places.
  */
-export async function calendarEvents(from: string, to: string, f: { kinds: CalendarKind[]; userId?: number | null; viewerId?: number }): Promise<CalendarEvent[]> {
+export async function calendarEvents(from: string, to: string, f: { kinds: CalendarKind[]; userId?: number | null; viewerId?: number; busySpans?: boolean }): Promise<CalendarEvent[]> {
   const sql = db();
   const today = sql`(now() at time zone 'Africa/Lagos')::date`;
   const parts: Promise<CalendarEvent[]>[] = [];
@@ -68,7 +69,7 @@ export async function calendarEvents(from: string, to: string, f: { kinds: Calen
              b.location as detail, 'mine' as status, false as late, to_char(b.start_time, 'HH24:MI') as start_time, to_char(b.end_time, 'HH24:MI') as end_time
       from calendar_busy b left join calendar_sources s on s.id = b.source_id
       where b.user_id = ${f.viewerId} and b.day between ${from} and ${to}`);
-    if (!f.userId) parts.push(othersBusy(from, to, f.viewerId));
+    if (!f.userId) parts.push(othersBusy(from, to, f.viewerId, !!f.busySpans));
   }
   const all = (await Promise.all(parts)).flat();
   const rank: Record<CalendarKind, number> = { event: 0, outside: 1, invoice: 2, renewal: 3, task: 4 };
@@ -76,8 +77,11 @@ export async function calendarEvents(from: string, to: string, f: { kinds: Calen
     || (a.start_time ?? '').localeCompare(b.start_time ?? '') || a.title.localeCompare(b.title));
 }
 
-/** Other active team members' busy times, one entry per person per day, e.g. "10:00–12:00, 15:00". No titles. */
-async function othersBusy(from: string, to: string, viewerId: number): Promise<CalendarEvent[]> {
+/**
+ * Other active team members' busy times, one entry per person per day, e.g. "10:00–12:00, 15:00", or with spans one
+ * entry per stretch (all-day ones stay one entry with no start time). No titles.
+ */
+async function othersBusy(from: string, to: string, viewerId: number, spansWanted: boolean): Promise<CalendarEvent[]> {
   const rows = await db()<{ user_id: number; name: string; day: string; s: string | null; e: string | null }[]>`
     select b.user_id, u.name, b.day::text as day, to_char(b.start_time, 'HH24:MI') as s, to_char(b.end_time, 'HH24:MI') as e
     from calendar_busy b join users u on u.id = b.user_id
@@ -86,7 +90,7 @@ async function othersBusy(from: string, to: string, viewerId: number): Promise<C
   type Row = (typeof rows)[number];
   const groups = new Map<string, Row[]>();
   for (const r of rows) groups.set(`${r.day}|${r.user_id}`, [...(groups.get(`${r.day}|${r.user_id}`) ?? []), r]);
-  return [...groups.values()].map((list) => {
+  return [...groups.values()].flatMap((list) => {
     const { user_id, name, day } = list[0];
     const allDay = list.some((r) => !r.s);
     // Overlapping or touching times become one stretch.
@@ -98,8 +102,11 @@ async function othersBusy(from: string, to: string, viewerId: number): Promise<C
       if (last && r.s <= (last[1] ?? last[0])) { if (end > (last[1] ?? last[0])) last[1] = end; }
       else spans.push([r.s, r.e]);
     }
-    const times = allDay ? 'all day' : spans.map(([a, b]) => (b && b !== a ? `${a}–${b}` : a)).join(', ');
-    return { kind: 'outside', id: user_id, day, title: name, client_name: null, detail: times, status: 'busy', late: false,
-      start_time: allDay ? null : spans[0]?.[0] ?? null, end_time: null } satisfies CalendarEvent;
+    const text = ([a, b]: [string, string | null]) => (b && b !== a ? `${a}–${b}` : a);
+    const entry = (detail: string, start: string | null, end: string | null): CalendarEvent =>
+      ({ kind: 'outside', id: user_id, day, title: name, client_name: null, detail, status: 'busy', late: false, start_time: start, end_time: end });
+    if (allDay) return [entry('all day', null, null)];
+    if (spansWanted) return spans.map((sp) => entry(text(sp), sp[0], sp[1]));
+    return [entry(spans.map(text).join(', '), spans[0]?.[0] ?? null, null)];
   });
 }
