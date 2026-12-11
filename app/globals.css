@@ -1196,3 +1196,9 @@ main:focus { outline: none; }
 .nav-progress.is-busy { opacity: 1; width: 85%; transition: opacity 0.1s 0.12s, width 8s cubic-bezier(0.1, 0.7, 0.2, 1) 0.12s; }
 html.is-navigating main { opacity: 0.55; transition: opacity 0.2s 0.15s; }
 @media (prefers-reduced-motion: reduce) { .nav-progress.is-busy { transition: opacity 0.1s 0.12s; } }
+
+/* Task cards stay inside their column: the card's one grid column is the card's width (not its widest row's), and
+   the priority/due row and the status/people row wrap when a narrow column or large text leaves no room. */
+.task-card { grid-template-columns: minmax(0, 1fr); }
+.task-card__row { flex-wrap: wrap; row-gap: 6px; }
+.task-card__row > * { min-width: 0; }
