@@ -1189,3 +1189,10 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 .skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
 .skip-link:focus { top: 12px; text-decoration: none; }
 main:focus { outline: none; }
+
+/* Between pages (components/NavProgress.tsx): a thin bar at the top and the current page dimmed, shown only if the
+   next page takes more than a moment, so quick ones don't flicker. */
+.nav-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--accent); z-index: 200; opacity: 0; pointer-events: none; }
+.nav-progress.is-busy { opacity: 1; width: 85%; transition: opacity 0.1s 0.12s, width 8s cubic-bezier(0.1, 0.7, 0.2, 1) 0.12s; }
+html.is-navigating main { opacity: 0.55; transition: opacity 0.2s 0.15s; }
+@media (prefers-reduced-motion: reduce) { .nav-progress.is-busy { transition: opacity 0.1s 0.12s; } }

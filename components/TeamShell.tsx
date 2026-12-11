@@ -9,6 +9,7 @@ import { logout } from '@/app/(auth)/actions';
 import { db } from '@/lib/db';
 import { timeTrackingOn } from '@/lib/settings';
 import type { Session } from '@/lib/auth';
+import { NavProgress } from './NavProgress';
 
 const Count = ({ n, title }: { n: number; title: string }) => (n > 0 ? <span className="nav-link__count" title={title}>{n}</span> : null);
 
@@ -28,6 +29,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
   return (
     <div className="shell">
       <a href="#main" className="skip-link">Skip to content</a>
+      <NavProgress />
       <aside className="sidebar">
         <Brand href="/team" sub="BeamX team" tone="light" />
         <NavMenu>

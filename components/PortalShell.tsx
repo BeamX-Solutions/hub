@@ -5,6 +5,7 @@ import { ThemeSwitch } from './ThemeSwitch';
 import { logout } from '@/app/(auth)/actions';
 import { exitClientView } from '@/app/team/clients/actions';
 import type { Session } from '@/lib/auth';
+import { NavProgress } from './NavProgress';
 
 /**
  * Top-bar layout for the client side of Hub. For staff using "View as client" it adds a banner, hides the client's
@@ -14,6 +15,7 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
   return (
     <>
       <a href="#main" className="skip-link">Skip to content</a>
+      <NavProgress />
       {me.preview && (
         <div className="preview-bar" role="status">
           <span>
