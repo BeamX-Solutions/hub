@@ -132,3 +132,18 @@ export async function planOptions(keepProjectId: number | null = null): Promise<
   }
   return out;
 }
+
+export type DueMilestone = { id: number; name: string; due_on: Date; project_id: number; project_name: string; client_name: string; tasks_total: number; tasks_done: number };
+
+/** Open milestones due within `days` days, overdue ones included, on active projects of clients still on the books. */
+export async function milestonesDue(days = 14): Promise<DueMilestone[]> {
+  return db()<DueMilestone[]>`
+    select m.id, m.name, m.due_on, p.id as project_id, p.name as project_name, c.name as client_name,
+      (select count(*)::int from tasks t where t.milestone_id = m.id) as tasks_total,
+      (select count(*)::int from tasks t where t.milestone_id = m.id and t.status = 'done') as tasks_done
+    from milestones m join projects p on p.id = m.project_id join clients c on c.id = p.client_id
+    where m.completed_at is null and m.due_on is not null
+      and m.due_on <= (now() at time zone 'Africa/Lagos')::date + ${days}::int
+      and p.status = 'active' and c.status <> 'archived'
+    order by m.due_on, lower(c.name), m.position`;
+}

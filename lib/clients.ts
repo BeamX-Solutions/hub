@@ -117,9 +117,10 @@ export async function getProject(id: number): Promise<Project | null> {
 
 type ProjectFields = Pick<Project, 'name' | 'url' | 'hosting' | 'repo_url' | 'notes'>;
 
-export async function createProject(clientId: number, p: ProjectFields) {
-  await db()`insert into projects (client_id, name, url, hosting, repo_url, notes)
-             values (${clientId}, ${p.name}, ${p.url}, ${p.hosting}, ${p.repo_url}, ${p.notes})`;
+export async function createProject(clientId: number, p: ProjectFields): Promise<number> {
+  const [row] = await db()`insert into projects (client_id, name, url, hosting, repo_url, notes)
+             values (${clientId}, ${p.name}, ${p.url}, ${p.hosting}, ${p.repo_url}, ${p.notes}) returning id`;
+  return row.id as number;
 }
 
 export async function updateProject(id: number, p: ProjectFields & { status: Project['status'] }) {

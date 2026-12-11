@@ -4,13 +4,15 @@ import { ActionForm, ConfirmButton, QuickForm, SubmitButton } from '@/components
 import { Avatar, DueDate, Empty, PageHead, TaskStatusBadge } from '@/components/ui';
 import { staffPage } from '@/lib/auth';
 import { getClient, getProject } from '@/lib/clients';
-import { dayISO, fmtDayYear } from '@/lib/format';
+import { dayISO, fmtDayYear, todayISO } from '@/lib/format';
 import { listMilestones, milestoneState, milestoneStateLabel, readyToClose, type Milestone, type MilestoneState } from '@/lib/milestones';
+import { listTemplates } from '@/lib/plan-templates';
 import { tasksForProject, type Task } from '@/lib/tasks';
 import { updateProjectAction } from '../../clients/actions';
 import { ProjectFields } from '../ProjectFields';
 import {
-  createMilestoneAction, deleteMilestoneAction, moveMilestoneAction, setMilestoneDoneAction, updateMilestoneAction,
+  applyTemplateAction, createMilestoneAction, deleteMilestoneAction, moveMilestoneAction, saveTemplateAction, setMilestoneDoneAction,
+  updateMilestoneAction,
 } from '../actions';
 
 const stateTone: Record<MilestoneState, string> = { done: 'green', in_progress: 'amber', not_started: 'grey' };
@@ -58,7 +60,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   const project = Number.isInteger(id) ? await getProject(id) : null;
   if (!project) notFound();
-  const [client, milestones, tasks] = await Promise.all([getClient(project.client_id), listMilestones(id), tasksForProject(id)]);
+  const [client, milestones, tasks, templates] = await Promise.all([getClient(project.client_id), listMilestones(id), tasksForProject(id), listTemplates()]);
   if (!client) notFound();
 
   const loose = tasks.filter((t) => !t.milestone_id);
@@ -153,8 +155,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 })}
               </ol>
             )}
-            <div className="card__body" style={{ borderTop: '1px solid var(--border)' }}>
-              <details className="disclosure" open={milestones.length === 0}>
+            <div className="card__body plan__footer">
+              <details className="disclosure" open={milestones.length === 0 && templates.length === 0}>
                 <summary><span className="btn btn--ghost btn--sm">Add a milestone</span></summary>
                 <ActionForm action={createMilestoneAction}>
                   <input type="hidden" name="projectId" value={project.id} />
@@ -162,6 +164,56 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   <div><SubmitButton className="btn btn--sm" pending="Adding…">Add milestone</SubmitButton></div>
                 </ActionForm>
               </details>
+              {templates.length > 0 && (
+                <details className="disclosure" open={milestones.length === 0}>
+                  <summary><span className="btn btn--ghost btn--sm">Start from a template</span></summary>
+                  <ActionForm action={applyTemplateAction}>
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <div className="fields2">
+                      <div className="field">
+                        <label htmlFor="tpl">Template</label>
+                        <select id="tpl" name="templateId" required defaultValue="">
+                          <option value="" disabled>Choose…</option>
+                          {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.milestones} milestones, {t.tasks} tasks)</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="tpl-start">Start date</label>
+                        <input id="tpl-start" name="startOn" type="date" defaultValue={todayISO()} />
+                        <span className="hint">Target dates are counted from here. Leave empty for none.</span>
+                      </div>
+                    </div>
+                    <p className="hint">{milestones.length ? 'Its milestones go after the ones already here. ' : ''}Its tasks go in the backlog, unassigned.</p>
+                    <div><SubmitButton className="btn btn--sm" pending="Adding…">Use template</SubmitButton></div>
+                  </ActionForm>
+                </details>
+              )}
+              {milestones.length > 0 && (
+                <details className="disclosure">
+                  <summary><span className="btn btn--ghost btn--sm">Save as template</span></summary>
+                  <ActionForm action={saveTemplateAction}>
+                    <input type="hidden" name="projectId" value={project.id} />
+                    <div className="fields2">
+                      <div className="field">
+                        <label htmlFor="tpl-name">Template name</label>
+                        <input id="tpl-name" name="name" maxLength={80} placeholder="e.g. Website build" />
+                      </div>
+                      {templates.length > 0 && (
+                        <div className="field">
+                          <label htmlFor="tpl-replace">Save as</label>
+                          <select id="tpl-replace" name="replaceId" defaultValue="">
+                            <option value="">A new template</option>
+                            {templates.map((t) => <option key={t.id} value={t.id}>Replace “{t.name}”</option>)}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                    <p className="hint">Saves the milestones, their task titles and how far apart their target dates are. Who&apos;s assigned and what&apos;s done aren&apos;t saved.</p>
+                    <div><SubmitButton className="btn btn--sm" pending="Saving…">Save template</SubmitButton></div>
+                  </ActionForm>
+                </details>
+              )}
+              <Link href="/team/projects/templates" className="small plan__templates">Templates</Link>
             </div>
           </div>
 

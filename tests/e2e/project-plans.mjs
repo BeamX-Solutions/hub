@@ -122,7 +122,8 @@ t.check('the board filters by project', un(r.html).includes(`Shop copy ${tag}`) 
 const card = un(r.html).split('<article').find((c) => c.includes(`Shop copy ${tag}`)) ?? '';
 t.check('cards name the project', card.includes(`href="${page}"`));
 r = await staff.get(`/team/tasks?client=${zed.id}`);
-t.check("a client's filter lists only that client's projects", r.html.includes(`value="${zedProject.id}"`) && !r.html.includes(`<option value="${project.id}"`));
+const projectSelect = r.html.split('id="project"')[1]?.split('</select>')[0] ?? '';
+t.check("a client's filter lists only that client's projects", projectSelect.includes(`value="${zedProject.id}"`) && !projectSelect.includes(`value="${project.id}"`), projectSelect.slice(0, 300));
 
 // ---- delete a milestone: its tasks stay on the project
 r = await staff.get(page);

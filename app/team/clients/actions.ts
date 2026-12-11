@@ -7,6 +7,7 @@ import { endPreview, requireAdmin, requireStaff, startPreview } from '@/lib/auth
 import { createClient, createProject, deleteClient, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { readLogo, removeLogo, setLogo } from '@/lib/logos';
+import { applyTemplate, describeAdded } from '@/lib/plan-templates';
 import { getRequest } from '@/lib/requests';
 import { setPublicStatus } from '@/lib/status';
 import { removeObjects } from '@/lib/storage';
@@ -107,14 +108,19 @@ const projectSchema = z.object({
 });
 
 export async function createProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireStaff();
+  const me = await requireStaff();
   const client = await getClient(Number(form.get('clientId')));
   if (!client) return fail('That client no longer exists.');
   const parsed = projectSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
-  await createProject(client.id, parsed.data);
+  const start = v.dueOn.safeParse(form.get('startOn') ?? '');
+  if (!start.success) return fail('Pick a valid start date.');
+  const id = await createProject(client.id, parsed.data);
+  // Optionally start its plan from a template.
+  const templateId = intOrNull(form, 'templateId');
+  const added = templateId ? await applyTemplate(id, templateId, start.data, me.id) : null;
   revalidatePath(`/team/clients/${client.id}`);
-  return success(`${parsed.data.name} added.`);
+  return success(`${parsed.data.name} added.${added ? ` ${describeAdded(added)}` : ''}`);
 }
 
 export async function updateProjectAction(_prev: FormState, form: FormData): Promise<FormState> {

@@ -4,10 +4,11 @@ import { z } from 'zod';
 import { logActivity } from '@/lib/activity';
 import { requireStaff } from '@/lib/auth';
 import { getProject } from '@/lib/clients';
-import { fail, success, type FormState } from '@/lib/forms';
+import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import {
   createMilestone, deleteMilestone, getMilestone, moveMilestone, setMilestoneDone, updateMilestone, type MilestoneFields,
 } from '@/lib/milestones';
+import { applyTemplate, deleteTemplate, describeAdded, getTemplate, renameTemplate, saveTemplate } from '@/lib/plan-templates';
 import { firstError, v } from '@/lib/validation';
 
 // A project's plan: its milestones. Every action is for staff only.
@@ -94,4 +95,61 @@ export async function deleteMilestoneAction(_prev: FormState, form: FormData): P
   await deleteMilestone(found.m.id);
   refresh(found.project.id, found.project.client_id);
   return success(`${found.m.name} removed from the plan.${found.m.tasks_total ? ' Its tasks are still on the project.' : ''}`);
+}
+
+// ---- Plan templates ----
+
+const templateName = z.string().trim().min(1, 'Name the template, e.g. Website build.').max(80, 'Keep the name under 80 characters.');
+
+/** Saves this project's plan as a new template, or over an existing one. */
+export async function saveTemplateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const project = await getProject(Number(form.get('projectId')));
+  if (!project) return fail('That project no longer exists.');
+  const replaceId = intOrNull(form, 'replaceId');
+  const old = replaceId ? await getTemplate(replaceId) : null;
+  if (replaceId && !old) return fail('That template no longer exists.');
+  // Replacing keeps the old name unless a new one is typed.
+  const name = templateName.safeParse(String(form.get('name') ?? '').trim() || old?.name || '');
+  if (!name.success) return fail(firstError(name.error));
+  const id = await saveTemplate(project.id, name.data, me.id, replaceId);
+  if (!id) return fail('That template no longer exists.');
+  revalidatePath('/team/projects/templates');
+  revalidatePath(`/team/projects/${project.id}`);
+  return success(old ? `Template "${name.data}" replaced with this plan.` : `Saved as the template "${name.data}".`);
+}
+
+/** Adds a template's milestones and tasks to this project's plan. */
+export async function applyTemplateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const me = await requireStaff();
+  const project = await getProject(Number(form.get('projectId')));
+  if (!project) return fail('That project no longer exists.');
+  const start = v.dueOn.safeParse(form.get('startOn') ?? '');
+  if (!start.success) return fail('Pick a valid start date.');
+  const added = await applyTemplate(project.id, Number(form.get('templateId')), start.data, me.id);
+  if (!added) return fail('Choose a template.');
+  refresh(project.id, project.client_id);
+  revalidatePath('/team/tasks');
+  return success(describeAdded(added));
+}
+
+export async function renameTemplateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const t = await getTemplate(Number(form.get('id')));
+  if (!t) return fail('That template no longer exists.');
+  const name = templateName.safeParse(form.get('name'));
+  if (!name.success) return fail(firstError(name.error));
+  await renameTemplate(t.id, name.data);
+  revalidatePath('/team/projects/templates');
+  return success('Template renamed.');
+}
+
+/** Deletes a template. Projects started from it keep their plans. */
+export async function deleteTemplateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireStaff();
+  const t = await getTemplate(Number(form.get('id')));
+  if (!t) return fail('That template no longer exists.');
+  await deleteTemplate(t.id);
+  revalidatePath('/team/projects/templates');
+  return success(`Template "${t.name}" deleted. Projects started from it keep their plans.`);
 }

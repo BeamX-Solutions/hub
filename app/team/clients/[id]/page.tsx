@@ -9,6 +9,7 @@ import { UserRows } from '@/components/UserRows';
 import { clientActivity } from '@/lib/activity';
 import { getClient, listProjects } from '@/lib/clients';
 import { planProgress } from '@/lib/milestones';
+import { listTemplates } from '@/lib/plan-templates';
 import { ProjectFields } from '../../projects/ProjectFields';
 import { timeAgo, todayISO } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
@@ -36,9 +37,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token, progress] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token, progress, templates] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id, me), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id), planProgress(id),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id, me), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id), planProgress(id), listTemplates(),
   ]);
 
   const recent = activity.slice(0, 10);
@@ -135,6 +136,21 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <ActionForm action={createProjectAction}>
                   <input type="hidden" name="clientId" value={client.id} />
                   <ProjectFields />
+                  {templates.length > 0 && (
+                    <div className="fields2">
+                      <div className="field">
+                        <label htmlFor="new-tpl">Plan</label>
+                        <select id="new-tpl" name="templateId" defaultValue="">
+                          <option value="">No plan yet</option>
+                          {templates.map((t) => <option key={t.id} value={t.id}>Start from “{t.name}”</option>)}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label htmlFor="new-tpl-start">Start date</label>
+                        <input id="new-tpl-start" name="startOn" type="date" defaultValue={todayISO()} />
+                      </div>
+                    </div>
+                  )}
                   <div><SubmitButton className="btn btn--sm" pending="Adding…">Add project</SubmitButton></div>
                 </ActionForm>
               </details>

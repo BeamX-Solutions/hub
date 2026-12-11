@@ -6,6 +6,7 @@ import { recentActivity } from '@/lib/activity';
 import { staffPage } from '@/lib/auth';
 import { dayISO, timeAgo, todayISO } from '@/lib/format';
 import { taskStatusLabel } from '@/lib/labels';
+import { milestonesDue } from '@/lib/milestones';
 import { kindLabel, listRenewals } from '@/lib/renewals';
 import { listRequestsForTeam, listWaitingRequests, requestCounts } from '@/lib/requests';
 import { replyWithinHours } from '@/lib/settings';
@@ -16,7 +17,7 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function TeamDashboard() {
   const me = await staffPage();
-  const [mine, all, newRequests, counts, activity, renewals, down, waiting, limit] = await Promise.all([
+  const [mine, all, newRequests, counts, activity, renewals, down, waiting, limit, dueMilestones] = await Promise.all([
     listTasks({ assigneeId: me.id, doneDays: 0 }),
     listTasks({ doneDays: 0 }),
     listRequestsForTeam({ statuses: ['new'] }),
@@ -24,7 +25,7 @@ export default async function TeamDashboard() {
     recentActivity(25),
     listRenewals({ withinDays: 30 }),
     db()<{ id: number; name: string }[]>`select id, name from monitors where status = 'down' and paused_at is null order by lower(name)`,
-    listWaitingRequests(), replyWithinHours(),
+    listWaitingRequests(), replyWithinHours(), milestonesDue(14),
   ]);
   const lateReplies = waiting.filter((r) => Date.now() - new Date(r.waiting_since!).getTime() >= limit * 3_600_000);
   const today = todayISO();
@@ -137,6 +138,22 @@ export default async function TeamDashboard() {
                     </div>
                     <PriorityBadge priority={t.priority} showNormal />
                     <DueDate due={t.due_on} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {dueMilestones.length > 0 && (
+            <div className="card">
+              <div className="card__head"><h2>Milestones due in the next 2 weeks</h2></div>
+              <ul className="list">
+                {dueMilestones.slice(0, 8).map((m) => (
+                  <li key={m.id} className="row row--between">
+                    <div className="grow">
+                      <Link href={`/team/projects/${m.project_id}#milestone-${m.id}`} className="item-title">{m.name}</Link>
+                      <div className="meta"><span>{m.client_name} · {m.project_name}</span><span>{m.tasks_done} of {m.tasks_total} tasks done</span></div>
+                    </div>
+                    <DueDate due={m.due_on} />
                   </li>
                 ))}
               </ul>

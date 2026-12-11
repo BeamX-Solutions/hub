@@ -695,3 +695,33 @@ alter table tasks add column if not exists project_id int references projects(id
 alter table tasks add column if not exists milestone_id int references milestones(id) on delete set null;
 create index if not exists tasks_project on tasks (project_id) where project_id is not null;
 create index if not exists tasks_milestone on tasks (milestone_id) where milestone_id is not null;
+
+-- Plan templates ("Website build", "Monthly maintenance"): a plan saved from a project, to start other projects from.
+-- offset_days: the target date as days after the start date chosen when the template is used (null = no date).
+-- Template tasks are titles only; using the template adds them to the backlog, unassigned.
+create table if not exists plan_templates (
+  id          serial primary key,
+  name        text not null,
+  created_by  int references users(id) on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create table if not exists plan_template_milestones (
+  id           serial primary key,
+  template_id  int not null references plan_templates(id) on delete cascade,
+  position     int not null default 0,
+  name         text not null,
+  description  text not null default '',
+  offset_days  int
+);
+create index if not exists plan_template_milestones_template on plan_template_milestones (template_id, position);
+create table if not exists plan_template_tasks (
+  id                     serial primary key,
+  template_milestone_id  int not null references plan_template_milestones(id) on delete cascade,
+  position               int not null default 0,
+  title                  text not null
+);
+create index if not exists plan_template_tasks_milestone on plan_template_tasks (template_milestone_id, position);
+alter table plan_templates enable row level security;
+alter table plan_template_milestones enable row level security;
+alter table plan_template_tasks enable row level security;
