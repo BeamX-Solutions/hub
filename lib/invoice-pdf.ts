@@ -1,4 +1,6 @@
 import 'server-only';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 import { balance, type Invoice, type InvoiceItem, type Payment } from './invoices';
 import type { Settings } from './settings';
@@ -8,13 +10,15 @@ import type { Settings } from './settings';
 
 const BLUE = rgb(0.06, 0.35, 0.88);       // #0F5AE0
 const NAVY = rgb(0.01, 0.26, 0.56);       // #02428E
-const SKY = rgb(0, 0.545, 0.847);         // #008BD8
-const ORANGE = rgb(0.95, 0.475, 0);       // #F27900
 const INK = rgb(0.11, 0.11, 0.1);
 const MUTED = rgb(0.4, 0.42, 0.46);
 const LINE = rgb(0.85, 0.86, 0.88);
 const TINT = rgb(0.9, 0.95, 1);
 const W = 595.28, H = 841.89, M = 48;
+
+// Read once per server instance. next.config.mjs makes sure the file ships with the server code.
+let logoFile: Promise<Buffer> | undefined;
+const logoBytes = () => (logoFile ??= readFile(path.join(process.cwd(), 'public', 'invoice-logo.jpg')));
 
 const money = (n: number | string) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const day = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
@@ -69,16 +73,10 @@ export async function invoicePdf(inv: Invoice, items: InvoiceItem[], payments: P
   if (inv.status === 'paid') text('PAID', M, y - 108, { size: 11, font: bold, color: rgb(0.12, 0.48, 0.3) });
   if (inv.status === 'void') text('VOID', M, y - 108, { size: 11, font: bold, color: rgb(0.77, 0.22, 0.18) });
 
-  const boxW = 190, boxH = 110, boxX = W - M - boxW, boxY = y - boxH;
-  page.drawRectangle({ x: boxX, y: boxY, width: boxW, height: boxH, color: rgb(0.11, 0.11, 0.1) });
-  text('BEAM', boxX + 22, boxY + 52, { size: 26, font: bold, color: rgb(1, 1, 1) });
-  text('S O L U T I O N S', boxX + 36, boxY + 34, { size: 7.5, font: bold, color: rgb(0.85, 0.85, 0.85) });
-  // The X mark, from the logo: navy long stroke, sky and orange strokes.
-  const mark = (pts: string, color: ReturnType<typeof rgb>) =>
-    page.drawSvgPath(pts, { x: boxX + 104, y: boxY + 100, scale: 0.45, color });
-  mark('M22 166 L89.6 93.8 L148 14 L80.4 86.2 Z', rgb(0.25, 0.5, 0.95));
-  mark('M57 14 L102.9 61.8 L141 116 L95.1 68.2 Z', SKY);
-  mark('M73 14 L119.4 62.8 L158 118 L111.6 69.2 Z', ORANGE);
+  // BeamX's logo, the same image as on the Zoho invoices (public/invoice-logo.jpg, 800 x 523).
+  const logo = await pdf.embedJpg(await logoBytes());
+  const boxW = 190, boxH = boxW * (logo.height / logo.width), boxX = W - M - boxW, boxY = y - boxH;
+  page.drawImage(logo, { x: boxX, y: boxY, width: boxW, height: boxH });
 
   // Company details under the logo, right-aligned
   let cy = boxY - 18;

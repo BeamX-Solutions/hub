@@ -1,4 +1,3 @@
-import { BrandMark } from './Brand';
 import { fmtDayYear } from '@/lib/format';
 import { balance, displayStatus, statusLabel, statusTone, type Invoice, type InvoiceItem, type Payment } from '@/lib/invoices';
 import type { Settings } from '@/lib/settings';
@@ -19,7 +18,7 @@ export function InvoiceView({ inv, items, payments, s }: { inv: Invoice; items: 
           <span className={`badge badge--${statusTone[st]}`} style={{ marginTop: 8 }}>{statusLabel[st]}</span>
         </div>
         <div className="invoice__from">
-          <div className="invoice__logo"><span>BEAM</span><BrandMark size={44} tone="light" className="invoice__logo-mark" /><small>SOLUTIONS</small></div>
+          <img className="invoice__logo" src="/invoice-logo.jpg" width={200} height={131} alt="BeamX Solutions" />
           <strong>{s.company_name}</strong>
           {[...s.company_address.split('\n'), s.company_phone, s.company_email, s.company_website].filter(Boolean).map((l) => <span key={l}>{l}</span>)}
         </div>

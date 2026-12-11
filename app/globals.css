@@ -659,10 +659,7 @@ section:first-child > .time-day { border-top: 0; }
 .invoice__due { font-size: 20px; font-weight: 700; }
 .invoice__from { display: grid; justify-items: end; text-align: right; gap: 2px; font-size: 13.5px; }
 .invoice__from span { color: var(--brand-navy); }
-.invoice__logo { position: relative; width: 200px; height: 104px; background: #1d1d1b; color: #fff; display: grid; place-items: center; margin-bottom: 10px; border-radius: 4px; }
-.invoice__logo span { font-weight: 700; font-size: 28px; letter-spacing: 0.06em; color: #fff; transform: translateX(-18px); }
-.invoice__logo small { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; font-size: 9px; letter-spacing: 0.4em; color: #ddd; font-weight: 700; }
-.invoice__logo-mark { position: absolute; right: 26px; top: 18px; }
+.invoice__logo { display: block; width: 200px; height: auto; margin-bottom: 10px; border-radius: 4px; }
 .invoice__meta { display: flex; justify-content: space-between; gap: 24px; margin: 28px 0 22px; flex-wrap: wrap; }
 .invoice__meta dl { display: grid; grid-template-columns: auto auto; gap: 8px 40px; margin: 0; }
 .invoice__meta dt { color: var(--brand-navy); }

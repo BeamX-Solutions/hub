@@ -94,6 +94,8 @@ check('edit draft recalculates (3,650,000.00)', r.html.includes('3,650,000.00'),
 let pdf = await staff.get(`${inv1}/pdf`);
 check('team PDF downloads', pdf.status === 200 && pdf.type.includes('application/pdf') && pdf.html.startsWith('%PDF'));
 check('PDF carries the number, bank and total', pdfHas(pdf.html, `INV-${nextNo}`) && pdfHas(pdf.html, '0123456789') && pdfHas(pdf.html, 'NGN3,650,000.00'));
+check('PDF has the BeamX logo image', pdf.html.includes('/DCTDecode'));
+check('invoice page shows the logo image', r.html.includes('src="/invoice-logo.jpg"') && (await fetch(`${base}/invoice-logo.jpg`)).headers.get('content-type') === 'image/jpeg');
 
 // client user at c1
 r = await staff.get(`/team/clients/${c1}`);

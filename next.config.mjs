@@ -6,6 +6,8 @@ const nextConfig = {
   // Pin the project root. Otherwise a package-lock.json in a parent folder makes Next treat that folder as the root.
   outputFileTracingRoot: fileURLToPath(new URL('.', import.meta.url)),
   // Request attachments: up to 4 MB of files per message (lib/attachments.ts), under Vercel's 4.5 MB limit.
+  // The invoice PDF (lib/invoice-pdf.ts) reads the logo from disk, so ship it with every server function.
+  outputFileTracingIncludes: { '/**/*': ['./public/invoice-logo.jpg'] },
   experimental: { serverActions: { bodySizeLimit: '4.5mb' } },
   async headers() {
     return [{
