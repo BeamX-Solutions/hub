@@ -7,6 +7,7 @@ import { staffPage } from '@/lib/auth';
 import { clientOptions } from '@/lib/clients';
 import { fmtDateTime, fmtDay, timeAgo } from '@/lib/format';
 import { PRIORITIES, priorityLabel } from '@/lib/labels';
+import { planOptions, type PlanOption } from '@/lib/milestones';
 import { aiOn } from '@/lib/report-ai';
 import { listStaff } from '@/lib/users';
 import { getReport, listSuggestions, weekLabel, type Suggestion } from '@/lib/weekly';
@@ -16,16 +17,32 @@ export const metadata = { title: 'Weekly report' };
 // Asking Claude for suggestions can take a while on a long report.
 export const maxDuration = 120;
 
-const KIND: Record<Suggestion['kind'], string> = { create_task: 'New task', complete_task: 'Mark done', log_work: 'Work log' };
-const BADGE: Record<Suggestion['kind'], string> = { create_task: 'badge--blue', complete_task: 'badge--green', log_work: 'badge--violet' };
+const KIND: Record<Suggestion['kind'], string> = { create_task: 'New task', complete_task: 'Mark done', log_work: 'Work log', complete_milestone: 'Milestone done' };
+const BADGE: Record<Suggestion['kind'], string> = { create_task: 'badge--blue', complete_task: 'badge--green', log_work: 'badge--violet', complete_milestone: 'badge--green' };
 const dateValue = (d: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : '');
 
 type Opt = { id: number; name: string };
 
-function Pending({ s, clients, staff }: { s: Suggestion; clients: Opt[]; staff: Opt[] }) {
+/** The "Project" picker: a project, or one of its milestones ("p:<id>" / "m:<id>"). */
+function PlanSelect({ plans, value, id }: { plans: PlanOption[]; value: string; id?: string }) {
+  return (
+    <select name="plan" defaultValue={value} aria-label="Project" id={id}>
+      <option value="">No project</option>
+      {plans.map((p) => (
+        <optgroup key={p.project_id} label={`${p.client_name} · ${p.project_name}`}>
+          <option value={`p:${p.project_id}`}>{p.project_name} (no milestone)</option>
+          {p.milestones.map((m) => <option key={m.id} value={`m:${m.id}`}>{p.project_name} → {m.name}{m.done ? ' (done)' : ''}</option>)}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+function Pending({ s, clients, staff, plans }: { s: Suggestion; clients: Opt[]; staff: Opt[]; plans: PlanOption[] }) {
+  const applyLabel = { complete_task: 'Mark done', log_work: 'Add to work log', create_task: 'Create task', complete_milestone: 'Mark milestone done' }[s.kind];
   const buttons = (
     <div className="row">
-      <SubmitButton className="btn btn--sm" name="op" value="apply" pending="Applying…">{s.kind === 'complete_task' ? 'Mark done' : s.kind === 'log_work' ? 'Add to work log' : 'Create task'}</SubmitButton>
+      <SubmitButton className="btn btn--sm" name="op" value="apply" pending="Applying…">{applyLabel}</SubmitButton>
       <SubmitButton className="btn btn--ghost btn--sm" name="op" value="dismiss">Dismiss</SubmitButton>
     </div>
   );
@@ -37,7 +54,12 @@ function Pending({ s, clients, staff }: { s: Suggestion; clients: Opt[]; staff: 
           <span className={`badge ${BADGE[s.kind]}`}>{KIND[s.kind]}</span>
           {s.client_name && s.kind === 'complete_task' && <span className="small faint">{s.client_name}</span>}
         </div>
-        {s.kind === 'complete_task' ? (
+        {s.kind === 'complete_milestone' ? (
+          <div>
+            <Link href={`/team/projects/${s.project_id}#milestone-${s.milestone_id}`} className="item-title">{s.project_name} → {s.milestone_name ?? s.title}</Link>
+            {s.milestone_done && <span className="small faint"> (already done)</span>}
+          </div>
+        ) : s.kind === 'complete_task' ? (
           <div>
             <Link href={`/team/tasks/${s.task_id}`} className="item-title">{s.task_title ?? s.title}</Link>
             {s.task_status === 'done' && <span className="small faint"> (already done)</span>}
@@ -62,6 +84,10 @@ function Pending({ s, clients, staff }: { s: Suggestion; clients: Opt[]; staff: 
                 </label>
               )}
             </div>
+            {s.kind === 'create_task' && s.assignee_reason && <p className="small faint">Suggested person: {s.assignee_reason}</p>}
+            {s.kind === 'create_task' && plans.length > 0 && (
+              <PlanSelect plans={plans} value={s.milestone_id ? `m:${s.milestone_id}` : s.project_id ? `p:${s.project_id}` : ''} />
+            )}
             {s.kind === 'create_task' && (
               <div className="fields2">
                 <input type="date" name="dueOn" defaultValue={dateValue(s.due_on)} aria-label="Due date" />
@@ -82,8 +108,9 @@ function Pending({ s, clients, staff }: { s: Suggestion; clients: Opt[]; staff: 
 
 function Decided({ s }: { s: Suggestion }) {
   const what = s.status === 'dismissed' ? 'Dismissed'
-    : s.kind === 'create_task' ? 'Task created' : s.kind === 'complete_task' ? 'Marked done' : 'Logged';
+    : s.kind === 'create_task' ? 'Task created' : s.kind === 'complete_task' ? 'Marked done' : s.kind === 'complete_milestone' ? 'Milestone marked done' : 'Logged';
   const target = s.kind === 'create_task' && s.result_task_id ? `/team/tasks/${s.result_task_id}`
+    : s.kind === 'complete_milestone' && s.project_id ? `/team/projects/${s.project_id}`
     : s.kind === 'complete_task' && s.task_id ? `/team/tasks/${s.task_id}`
     : s.kind === 'log_work' && s.client_id ? `/team/clients/${s.client_id}` : null;
   return (
@@ -92,6 +119,7 @@ function Decided({ s }: { s: Suggestion }) {
       <div className="meta">
         <span>{what}</span>
         {s.client_name && <span>{s.client_name}</span>}
+        {s.project_name && <span>{s.project_name}{s.milestone_name ? ` → ${s.milestone_name}` : ''}</span>}
         {s.kind === 'create_task' && s.assignee_name && <span>{s.assignee_name}</span>}
         {s.kind === 'create_task' && s.due_on && <span>due {fmtDay(s.due_on)}</span>}
         {s.decided_at && <span>{timeAgo(s.decided_at)}{s.decided_by_name ? ` by ${s.decided_by_name}` : ''}</span>}
@@ -113,13 +141,14 @@ export default async function WeeklyReportView({ params, searchParams }: {
   const foundText = (k: number) => (k ? `Hub found ${k} possible update${k === 1 ? '' : 's'} in it: check them on the right.` : '');
   const didText: Record<string, string> = {
     created: 'Task created and added to the board.', done: 'Task marked as done.', logged: 'Added to the client’s work log.',
+    milestone: 'Milestone marked as done.',
     dismissed: 'Suggestion dismissed.', stale: 'That suggestion had already been dealt with.',
     all: `Applied ${count} suggestion${count === 1 ? '' : 's'}.`,
     checked: count ? foundText(count) : 'Hub found nothing new to add from this report.',
   };
   const mine = r.user_id === me.id;
   const manage = mine || me.isAdmin;
-  const [suggestions, clients, staff] = await Promise.all([listSuggestions(r.id), clientOptions(), listStaff()]);
+  const [suggestions, clients, staff, plans] = await Promise.all([listSuggestions(r.id), clientOptions(), listStaff(), planOptions()]);
   const activeStaff = staff.filter((u) => u.active).map((u) => ({ id: u.id, name: u.name }));
   const pending = suggestions.filter((s) => s.status === 'pending');
   const decided = suggestions.filter((s) => s.status !== 'pending');
@@ -152,7 +181,8 @@ export default async function WeeklyReportView({ params, searchParams }: {
                 <>
                   <p className="small muted">
                     When the report is saved, Hub reads its <strong>Backlog</strong> and <strong>Tasks</strong> sections.
-                    New backlog items become tasks to create, and finished work that matches an open task can be marked done.
+                    New backlog items become tasks to create (under the project and milestone they belong to), finished work that
+                    matches an open task can be marked done, and so can a milestone whose work is finished.
                     Nothing changes until you apply it.
                   </p>
                   <div className="row">
@@ -182,7 +212,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
               <>
                 <ul className="list suggestions">
                   {pending.map((s) => manage
-                    ? <Pending key={s.id} s={s} clients={clients} staff={activeStaff} />
+                    ? <Pending key={s.id} s={s} clients={clients} staff={activeStaff} plans={plans} />
                     : <li key={s.id}><span className={`badge ${BADGE[s.kind]}`}>{KIND[s.kind]}</span> {s.title}</li>)}
                 </ul>
                 {manage && pending.length > 1 && (
@@ -215,6 +245,7 @@ export default async function WeeklyReportView({ params, searchParams }: {
                         {activeStaff.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
                       </select>
                     </div>
+                    {plans.length > 0 && <PlanSelect plans={plans} value="" />}
                     <div className="fields2">
                       <input type="date" name="dueOn" aria-label="Due date" />
                       <select name="priority" defaultValue="normal" aria-label="Priority">

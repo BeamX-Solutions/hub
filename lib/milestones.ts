@@ -1,5 +1,10 @@
 import 'server-only';
+import { logActivity } from './activity';
+import { getProject, type Project } from './clients';
 import { db } from './db';
+import { sendMail } from './email';
+import { fmtDayYear } from './format';
+import { clientEmails } from './notify';
 
 // Project plans: each project has an ordered list of milestones, and tasks can sit under one. Not server actions:
 // callers check the session first. A milestone is done only when someone marks it; "in progress" comes from its tasks.
@@ -174,4 +179,55 @@ export async function clientPlans(clientId: number): Promise<ClientPlan[]> {
     p.milestones.push(m);
   }
   return out;
+}
+
+// ---- Shared by the task form, the project page and weekly-report suggestions ----
+
+/**
+ * Reads a "Project" picker value: "p:<project id>" for a project alone, "m:<milestone id>" for one of its milestones,
+ * "" for none. Returns the project, milestone and the project's client, null for none, or an error message.
+ */
+export async function resolvePlan(value: string): Promise<{ projectId: number; milestoneId: number | null; clientId: number } | null | string> {
+  const plan = value.match(/^([pm]):(\d+)$/);
+  if (!plan) return null;
+  let projectId = Number(plan[2]), milestoneId: number | null = null;
+  if (plan[1] === 'm') {
+    const m = await getMilestone(projectId);
+    if (!m) return 'That milestone no longer exists.';
+    milestoneId = m.id; projectId = m.project_id;
+  }
+  const p = await getProject(projectId);
+  if (!p) return 'That project no longer exists.';
+  return { projectId, milestoneId, clientId: p.client_id };
+}
+
+/**
+ * Marks a milestone done (or reopens it) and records it: a milestone the client can see goes in their work log when
+ * finished, and with `notify` their portal users are emailed with what's next. Everything else is team-only activity.
+ * Returns null when nothing changed, else whether the client sees it and who was emailed (null if nobody was asked).
+ */
+export async function markMilestone(m: Milestone, project: Project, done: boolean, actorId: number, notify = false) {
+  if (!(await setMilestoneDone(m.id, done, actorId))) return null;
+  const forClient = done && m.show_to_client;
+  await logActivity({
+    clientId: project.client_id, actorId, kind: done ? 'milestone_done' : 'milestone_reopened',
+    summary: done ? `${project.name}: ${m.name} finished` : `${project.name}: ${m.name} reopened`,
+    clientVisible: forClient,
+  });
+  let emailed: string[] | null = null;
+  if (forClient && notify) {
+    emailed = await clientEmails(project.client_id);
+    const next = (await listMilestones(project.id)).find((x) => x.show_to_client && !x.completed_at);
+    await sendMail({
+      to: emailed,
+      subject: `[BeamX Hub] ${project.name}: ${m.name} is done`,
+      heading: `${m.name} is done`,
+      lines: [
+        `We've finished ${m.name} on ${project.name}.`,
+        next ? `Next up: ${next.name}${next.due_on ? `, which we're aiming to finish by ${fmtDayYear(next.due_on)}` : ''}.` : 'That was the last step in the plan.',
+      ],
+      action: { label: 'See the plan', path: '/portal/projects' },
+    });
+  }
+  return { forClient, emailed };
 }

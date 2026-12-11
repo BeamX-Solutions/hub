@@ -8,6 +8,10 @@ import type { NewSuggestion, WeeklyReport } from './weekly';
 // heading that no open task covers become "New task"; lines under a Tasks/Done heading that match an open task become
 // "Mark done". A ### heading (or a line like "Acme Bakery:") names the client for the lines under it. Like Claude's
 // suggestions, nothing changes until a person applies one. Runs every time a report is saved.
+// Project plans: a new task goes under the project the heading or line names (or the client's only planned project),
+// in the milestone the line names or else the project's current one, and is suggested for the person the line names,
+// or whoever has most of that milestone's tasks when the author has none there. A milestone can be marked done when
+// the report finishes its last open tasks, or when a finished line names it on a project the report identifies.
 
 type Section = 'backlog' | 'done' | 'other';
 type Line = { section: Section; group: string | null; text: string; raw: string; sub: string[]; checked: boolean };
@@ -151,16 +155,57 @@ export function sameWork(a: string, b: string): boolean {
   return short.split(' ').length >= 3 && ` ${long} `.includes(` ${short} `);
 }
 
-type OpenTask = { id: number; title: string; client_id: number | null; assignee_ids: number[] };
-type Decided = { kind: string; title: string; reason: string | null; task_id: number | null };
+type OpenTask = { id: number; title: string; client_id: number | null; assignee_ids: number[]; milestone_id?: number | null };
+type Decided = { kind: string; title: string; reason: string | null; task_id: number | null; milestone_id?: number | null };
+type PlanProject = { id: number; client_id: number; name: string };
+/** An unfinished milestone: its open tasks, and how many of all its tasks each person has. */
+type OpenMilestone = { id: number; project_id: number; name: string; position: number; tasks_total: number; open_task_ids: number[]; people: { user_id: number; n: number }[] };
+type Person = { id: number; name: string };
+
+/** Whole words of `name` inside `text` (both normalised). */
+const hasWords = (text: string, name: string) => { const n = key(name); return n.length >= 3 && ` ${key(text)} `.includes(` ${n} `); };
+
+/** The person a line names: a full name, or a first name written with its capital ("Ada to deploy…"). */
+function namedPerson(raw: string, people: Person[]): Person | null {
+  const full = people.find((p) => p.name.trim().includes(' ') && hasWords(raw, p.name));
+  if (full) return full;
+  const first = (p: Person) => p.name.trim().split(/\s+/)[0] ?? '';
+  const hits = people.filter((p) => first(p).length >= 3 && new RegExp(`(^|[^\\p{L}])${first(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'u').test(raw));
+  return hits.length === 1 ? hits[0]! : null;
+}
 
 /** The pure part: report lines in, suggestions out. */
 export function rulesFor(
   report: Pick<WeeklyReport, 'user_id' | 'body'>,
-  data: { tasks: OpenTask[]; clients: Named[]; projects: { client_id: number; name: string }[]; decided: Decided[] },
+  data: {
+    tasks: OpenTask[]; clients: Named[]; projects: { client_id: number; name: string }[]; decided: Decided[];
+    plans?: { projects: PlanProject[]; milestones: OpenMilestone[]; people: Person[] };
+  },
   today = todayISO(),
 ): NewSuggestion[] {
   const items: NewSuggestion[] = [];
+  const plans = data.plans ?? { projects: [], milestones: [], people: [] };
+  const msOf = (projectId: number) => plans.milestones.filter((m) => m.project_id === projectId).sort((a, b) => a.position - b.position);
+  /** The project a line or its heading names; else, for a known client, their only project that has an unfinished plan. */
+  const findProject = (text: string, group: string | null, clientId: number | null): PlanProject | null => {
+    const named = (s: string | null) => {
+      if (!s) return null;
+      const hits = plans.projects.filter((p) => hasWords(s, p.name));
+      return hits.find((p) => p.client_id === clientId) ?? (hits.length === 1 ? hits[0]! : null);
+    };
+    const p = named(text) ?? named(group);
+    if (p) return p;
+    const planned = plans.projects.filter((x) => x.client_id === clientId && msOf(x.id).length);
+    return clientId && planned.length === 1 ? planned[0]! : null;
+  };
+  const milestoneDecided = new Set(data.decided.filter((d) => d.kind === 'complete_milestone' && d.milestone_id).map((d) => d.milestone_id!));
+  const milestoneSuggested = new Set<number>();
+  const suggestMilestone = (m: OpenMilestone, reason: string) => {
+    if (milestoneDecided.has(m.id) || milestoneSuggested.has(m.id)) return;
+    milestoneSuggested.add(m.id);
+    const p = plans.projects.find((x) => x.id === m.project_id);
+    items.push({ kind: 'complete_milestone', title: m.name, detail: null, reason, client_id: p?.client_id ?? null, task_id: null, assignee_id: null, due_on: null, priority: 'normal', project_id: m.project_id, milestone_id: m.id });
+  };
   const usedTasks = new Set(data.decided.filter((d) => d.kind === 'complete_task' && d.task_id).map((d) => d.task_id!));
   const seen: string[] = data.decided.filter((d) => d.kind === 'create_task').flatMap((d) => [d.title, d.reason ?? '']).filter(Boolean);
   // Prefer the author's own tasks (or nobody's) when a finished line could match more than one.
@@ -197,7 +242,14 @@ export function rulesFor(
 
     if (line.checked || line.section === 'done') {
       const t = mineFirst.find((x) => !usedTasks.has(x.id) && sameWork(text, x.title));
-      if (!t) continue;
+      if (!t) {
+        // "Design signed off" under "### Bakery app": a milestone named on a project the report identifies.
+        const clientId = noteClient ?? (line.group ? findClient(line.group, data.clients, data.projects) : mentioned(text, data.clients, data.projects));
+        const p = findProject(text, line.group, clientId);
+        const m = p && msOf(p.id).find((x) => hasWords(text, x.name));
+        if (m) suggestMilestone(m, reason);
+        continue;
+      }
       usedTasks.add(t.id);
       items.push({ kind: 'complete_task', title: t.title, detail: null, reason, client_id: t.client_id, task_id: t.id, assignee_id: null, due_on: null, priority: 'normal' });
       continue;
@@ -215,11 +267,42 @@ export function rulesFor(
     seen.push(title);
 
     const priority: Priority = /\b(urgent|asap|critical)\b/i.test(line.text) ? 'urgent' : /\b(high priority|important)\b/i.test(line.text) ? 'high' : 'normal';
+    let clientId = noteClient ?? (line.group ? findClient(line.group, data.clients, data.projects) : mentioned(title, data.clients, data.projects));
+
+    // Where it goes in the plan: the named milestone of the project, else the project's current one.
+    const project = findProject(line.text, line.group, clientId);
+    const stages = project ? msOf(project.id) : [];
+    const milestone = stages.find((m) => hasWords(title, m.name)) ?? stages[0] ?? null;
+    if (project) clientId = project.client_id;
+
+    // Who: someone the line names; else whoever has most of the milestone's tasks if the author has none there.
+    let assignee = report.user_id, why: string | null = null;
+    const named = namedPerson(line.raw, plans.people);
+    if (named) { assignee = named.id; why = named.id === report.user_id ? null : 'named in the report'; }
+    else if (milestone && !milestone.people.some((x) => x.user_id === report.user_id)) {
+      const top = [...milestone.people].sort((a, b) => b.n - a.n)[0];
+      const person = top && plans.people.find((x) => x.id === top.user_id);
+      if (top && person) { assignee = person.id; why = `has ${top.n} of the tasks in ${milestone.name}`; }
+    }
+
     items.push({
       kind: 'create_task', title, detail: line.sub.length ? line.sub.map((s) => `- ${s}`).join('\n').slice(0, 4000) : null, reason,
-      client_id: noteClient ?? (line.group ? findClient(line.group, data.clients, data.projects) : mentioned(title, data.clients, data.projects)), task_id: null,
-      assignee_id: report.user_id, due_on: due, priority,
+      client_id: clientId, task_id: null, assignee_id: assignee, assignee_reason: why, due_on: due, priority,
+      project_id: project?.id ?? null, milestone_id: milestone?.id ?? null,
     });
+  }
+
+  // A milestone whose last open tasks this report finishes (or already finished, from earlier suggestions).
+  const finishing = new Set(items.filter((s) => s.kind === 'complete_task' && s.task_id).map((s) => s.task_id!));
+  const finishedHere = new Set(data.decided.filter((d) => d.kind === 'complete_task' && d.task_id).map((d) => d.task_id!));
+  for (const m of plans.milestones) {
+    if (!m.tasks_total) continue;
+    const open = m.open_task_ids;
+    if (open.length && open.every((id) => finishing.has(id))) {
+      suggestMilestone(m, `The report finishes ${open.length === 1 ? 'its last open task' : `its last ${open.length} open tasks`}.`);
+    } else if (!open.length && data.decided.some((d) => d.kind === 'complete_task' && d.task_id && finishedHere.has(d.task_id) && d.milestone_id === m.id)) {
+      suggestMilestone(m, 'Every task in it is done.');
+    }
   }
   return items;
 }
@@ -227,13 +310,26 @@ export function rulesFor(
 /** Reads the report against Hub's open tasks, clients and projects, and what was already decided from it. */
 export async function suggestByRules(report: WeeklyReport): Promise<NewSuggestion[]> {
   const sql = db();
-  const [tasks, clients, projects, decided] = await Promise.all([
-    sql<OpenTask[]>`select id, title, client_id,
+  const [tasks, clients, projects, decided, milestones, people] = await Promise.all([
+    sql<OpenTask[]>`select id, title, client_id, milestone_id,
       coalesce((select array_agg(user_id) from task_assignees ta where ta.task_id = tasks.id), '{}') as assignee_ids
       from tasks where status <> 'done' order by id`,
     sql<Named[]>`select id, name from clients where status <> 'archived' order by lower(name)`,
-    sql<{ client_id: number; name: string }[]>`select client_id, name from projects where status = 'active'`,
-    sql<Decided[]>`select kind, title, reason, task_id from report_suggestions where report_id = ${report.id} and status <> 'pending'`,
+    sql<PlanProject[]>`select p.id, p.client_id, p.name from projects p join clients c on c.id = p.client_id
+      where p.status = 'active' and c.status <> 'archived'`,
+    // For finished tasks, which milestone they were in (to see when a milestone's work is all done).
+    sql<Decided[]>`select s.kind, s.title, s.reason, s.task_id, coalesce(s.milestone_id, t.milestone_id) as milestone_id
+      from report_suggestions s left join tasks t on t.id = s.task_id where s.report_id = ${report.id} and s.status <> 'pending'`,
+    sql<OpenMilestone[]>`
+      select m.id, m.project_id, m.name, m.position,
+        (select count(*)::int from tasks t where t.milestone_id = m.id) as tasks_total,
+        coalesce((select array_agg(t.id order by t.id) from tasks t where t.milestone_id = m.id and t.status <> 'done'), '{}') as open_task_ids,
+        coalesce((select json_agg(json_build_object('user_id', x.user_id, 'n', x.n)) from (
+          select ta.user_id, count(*)::int as n from task_assignees ta join tasks t on t.id = ta.task_id join users u on u.id = ta.user_id
+          where t.milestone_id = m.id and u.active and u.kind = 'staff' group by ta.user_id) x), '[]') as people
+      from milestones m join projects p on p.id = m.project_id
+      where m.completed_at is null and p.status = 'active'`,
+    sql<Person[]>`select id, name from users where kind = 'staff' and active`,
   ]);
-  return rulesFor(report, { tasks, clients, projects, decided });
+  return rulesFor(report, { tasks, clients, projects, decided, plans: { projects, milestones, people } });
 }

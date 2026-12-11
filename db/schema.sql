@@ -728,3 +728,12 @@ alter table plan_template_tasks enable row level security;
 
 -- Templates remember whether each milestone is shown to the client (team-only steps such as internal QA stay hidden).
 alter table plan_template_milestones add column if not exists show_to_client boolean not null default true;
+
+-- Weekly reports and project plans: suggestions can mark a milestone done (complete_milestone, milestone_id), and a
+-- new task can be suggested under a project and milestone. assignee_reason says why that person was suggested.
+alter table report_suggestions drop constraint if exists report_suggestions_kind_check;
+alter table report_suggestions add constraint report_suggestions_kind_check
+  check (kind in ('create_task', 'complete_task', 'log_work', 'complete_milestone'));
+alter table report_suggestions add column if not exists project_id int references projects(id) on delete set null;
+alter table report_suggestions add column if not exists milestone_id int references milestones(id) on delete set null;
+alter table report_suggestions add column if not exists assignee_reason text;

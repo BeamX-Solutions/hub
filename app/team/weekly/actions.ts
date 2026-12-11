@@ -6,6 +6,7 @@ import { requireStaff, type Session } from '@/lib/auth';
 import { getClient } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { PRIORITIES } from '@/lib/labels';
+import { resolvePlan } from '@/lib/milestones';
 import { aiOn, suggestFromReport } from '@/lib/report-ai';
 import { suggestByRules } from '@/lib/report-rules';
 import { getUser } from '@/lib/users';
@@ -120,8 +121,11 @@ export async function addReportTask(_prev: FormState, form: FormData): Promise<F
     title: form.get('title') ?? '', dueOn: form.get('dueOn') ?? '', priority: form.get('priority') ?? 'normal', detail: form.get('detail') ?? '',
   });
   if (!parsed.success) return fail(firstError(parsed.error));
-  const clientId = intOrNull(form, 'clientId');
+  let clientId = intOrNull(form, 'clientId');
   if (clientId && !(await getClient(clientId))) return fail('That client no longer exists.');
+  const plan = await resolvePlan(String(form.get('plan') ?? ''));
+  if (typeof plan === 'string') return fail(plan);
+  if (plan) clientId = plan.clientId; // a task on a project belongs to that project's client
   const assigneeId = intOrNull(form, 'assigneeId');
   if (assigneeId) {
     const a = await getUser(assigneeId);
@@ -129,7 +133,7 @@ export async function addReportTask(_prev: FormState, form: FormData): Promise<F
   }
   await addTaskFromReport({
     title: parsed.data.title, detail: parsed.data.detail || null, dueOn: parsed.data.dueOn, priority: parsed.data.priority,
-    clientId, assigneeId, showToClient: form.get('showToClient') === 'on',
+    clientId, assigneeId, showToClient: form.get('showToClient') === 'on', projectId: plan?.projectId ?? null, milestoneId: plan?.milestoneId ?? null,
   }, me, r);
   revalidate(r.id);
   revalidatePath('/team/tasks');
@@ -147,20 +151,28 @@ async function readEdits(form: FormData, s: Suggestion): Promise<SuggestionEdits
     priority: form.get('priority') ?? s.priority,
   });
   if (!parsed.success) return firstError(parsed.error);
-  const clientId = form.has('clientId') ? intOrNull(form, 'clientId') : s.client_id;
+  let clientId = form.has('clientId') ? intOrNull(form, 'clientId') : s.client_id;
   if (clientId && !(await getClient(clientId))) return 'That client no longer exists.';
+  // "Project" on a new task: a project or one of its milestones. It decides the client.
+  let projectId = s.project_id, milestoneId = s.milestone_id;
+  if (form.has('plan')) {
+    const plan = await resolvePlan(String(form.get('plan')));
+    if (typeof plan === 'string') return plan;
+    projectId = plan?.projectId ?? null; milestoneId = plan?.milestoneId ?? null;
+    if (plan) clientId = plan.clientId;
+  }
   const assigneeId = form.has('assigneeId') ? intOrNull(form, 'assigneeId') : s.assignee_id;
   if (assigneeId && assigneeId !== s.assignee_id) {
     const a = await getUser(assigneeId);
     if (!a || a.kind !== 'staff' || !a.active) return 'Choose an active team member to assign it to.';
   }
   const showToClient = form.has('visibility') ? form.get('showToClient') === 'on' : true;
-  return { title: parsed.data.title, dueOn: parsed.data.dueOn, priority: parsed.data.priority, clientId, assigneeId, showToClient };
+  return { title: parsed.data.title, dueOn: parsed.data.dueOn, priority: parsed.data.priority, clientId, assigneeId, showToClient, projectId, milestoneId };
 }
 
 // After a suggestion is dealt with it leaves the pending list (and its form with it), so results are shown on the
 // report page from a short code in the address rather than in the form.
-const DID = { create_task: 'created', complete_task: 'done', log_work: 'logged' } as const;
+const DID = { create_task: 'created', complete_task: 'done', log_work: 'logged', complete_milestone: 'milestone' } as const;
 
 /** Apply or dismiss one suggestion. */
 export async function decideSuggestion(_prev: FormState, form: FormData): Promise<FormState> {
@@ -202,7 +214,7 @@ export async function applyAllSuggestions(_prev: FormState, form: FormData): Pro
   for (const s of pending) {
     const edits: SuggestionEdits = {
       title: s.title, clientId: s.client_id, assigneeId: s.assignee_id, priority: s.priority, showToClient: true,
-      dueOn: s.due_on ? new Date(s.due_on).toISOString().slice(0, 10) : null,
+      dueOn: s.due_on ? new Date(s.due_on).toISOString().slice(0, 10) : null, projectId: s.project_id, milestoneId: s.milestone_id,
     };
     const out = await applySuggestion(s, edits, me, r);
     if ('error' in out) problems.push(`“${s.title}”: ${out.error}`);

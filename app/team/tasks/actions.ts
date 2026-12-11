@@ -3,10 +3,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireStaff, type Session } from '@/lib/auth';
-import { getClient, getProject } from '@/lib/clients';
+import { getClient } from '@/lib/clients';
 import { sendMail } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
-import { getMilestone } from '@/lib/milestones';
+import { resolvePlan } from '@/lib/milestones';
 import { recordTaskDone, userEmail } from '@/lib/notify';
 import { getRequest } from '@/lib/requests';
 import { createTask, deleteTask, getTask, setTaskStatus, updateTask, type TaskFields } from '@/lib/tasks';
@@ -37,20 +37,12 @@ async function readTask(form: FormData, current: number[] = []): Promise<TaskFie
     if (!r) requestId = null;
     else clientId = r.client_id; // a task for a request always belongs to that request's client
   }
-  // "Project": "p:<project id>" for the project alone, or "m:<milestone id>" for one of its milestones.
-  const plan = String(form.get('plan') ?? '').match(/^([pm]):(\d+)$/);
-  let projectId: number | null = null, milestoneId: number | null = null;
-  if (plan) {
-    if (plan[1] === 'm') {
-      const m = await getMilestone(Number(plan[2]));
-      if (!m) return 'That milestone no longer exists.';
-      milestoneId = m.id; projectId = m.project_id;
-    } else projectId = Number(plan[2]);
-    const p = await getProject(projectId);
-    if (!p) return 'That project no longer exists.';
-    if (requestId && clientId !== p.client_id) return 'That request is for a different client than the project. Choose one that matches.';
-    clientId = p.client_id; // a task on a project always belongs to that project's client
-  }
+  // "Project": a project, or one of its milestones. A task on a project always belongs to that project's client.
+  const plan = await resolvePlan(String(form.get('plan') ?? ''));
+  if (typeof plan === 'string') return plan;
+  if (plan && requestId && clientId !== plan.clientId) return 'That request is for a different client than the project. Choose one that matches.';
+  if (plan) clientId = plan.clientId;
+  const projectId = plan?.projectId ?? null, milestoneId = plan?.milestoneId ?? null;
   return { ...parsed.data, assigneeIds, clientId, requestId, projectId, milestoneId, showToClient: form.get('showToClient') === 'on' };
 }
 
