@@ -714,6 +714,11 @@ section:first-child > .time-day { border-top: 0; }
 .cal-ev--event .cal-ev__dot { background: var(--ok); }
 .cal-ev--late { background: var(--danger-soft); }
 .cal-ev--late .cal-ev__dot { background: var(--danger); }
+/* From someone's own Google/Zoho calendar: read-only, so not a link; a dashed edge tells it apart. */
+.cal-ev--outside { background: var(--surface); border: 1px dashed var(--border-strong); padding: 2px 5px; cursor: default; }
+.cal-ev--outside .cal-ev__dot { background: var(--muted); }
+.cal-ev--busy { background: var(--surface-2); border-style: solid; border-color: var(--border); color: var(--muted); }
+.cal-ev--busy .cal-ev__dot { background: var(--faint); }
 .cal__more { font-size: 11.5px; color: var(--muted); padding: 0 6px; }
 .cal-legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 12px 0 24px; }
 .cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -723,9 +728,11 @@ section:first-child > .time-day { border-top: 0; }
 .cal-key--invoice { background: var(--violet); }
 .cal-key--late { background: var(--danger); }
 .cal-key--event { background: var(--ok); }
+.cal-key--outside { background: var(--surface); border: 1px dashed var(--border-strong); }
+.cal-key--busy { background: var(--surface-2); border: 1px solid var(--border-strong); }
 a.cal__num { color: inherit; }
 a.cal__num:hover { color: var(--accent); text-decoration: none; }
-.cal-agenda .cal-ev { background: none; padding: 0; }
+.cal-agenda .cal-ev { background: none; padding: 0; border: 0; }
 @media (max-width: 780px) {
   .cal, .cal-legend { display: none; }
   .cal-bar__title { min-width: 0; font-size: 17px; }

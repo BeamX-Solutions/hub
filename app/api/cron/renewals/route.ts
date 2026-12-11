@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { safeEqual } from '@/lib/session';
+import { syncDueCalendars } from '@/lib/calendar-sync';
 import { createDueInvoices } from '@/lib/plans';
 import { createDueTasks } from '@/lib/recurring';
 import { remindAboutReports, sendDueReminders } from '@/lib/renewals';
@@ -21,7 +22,9 @@ export async function GET(req: Request) {
     const recurring = await createDueTasks();
     const plans = await createDueInvoices();
     const weeklyReminders = await remindAboutWeeklyReports();
-    return NextResponse.json({ ok: true, ...result, reportsReminder, recurringTasks: recurring.created.length, planInvoices: plans.created.length, weeklyReminders });
+    // Normally the 5-minute uptime ping keeps people's own calendars fresh; this is the fallback if it stops.
+    const calendars = await syncDueCalendars().catch((e) => { console.error('calendar sync failed', e); return null; });
+    return NextResponse.json({ ok: true, ...result, calendars, reportsReminder, recurringTasks: recurring.created.length, planInvoices: plans.created.length, weeklyReminders });
   } catch (e) {
     console.error('renewal reminders failed', e);
     return NextResponse.json({ error: 'Failed' }, { status: 500 });

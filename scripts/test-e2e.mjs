@@ -48,11 +48,20 @@ let mode = 'up';
 const received = new Map();
 let claudeNext = null, claudeLast = null;
 let appLog = '';
+const calendars = new Map();
 const site = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/set') { mode = u.searchParams.get('mode') ?? 'up'; res.end(mode); return; }
   // The app's log so far, so tests can check the emails it would have sent ("[email skipped: …]" lines).
   if (u.pathname === '/applog') { res.end(appLog); return; }
+  // Calendar files for the calendar-sync tests: PUT /ics/<name> stores one, DELETE removes it, GET serves it (404 if none).
+  if (u.pathname.startsWith('/ics/')) {
+    const name = u.pathname.slice(5);
+    if (req.method === 'PUT') { let body = ''; for await (const c of req) body += c; calendars.set(name, body); res.end('ok'); return; }
+    if (req.method === 'DELETE') { calendars.delete(name); res.end('ok'); return; }
+    if (!calendars.has(name)) { res.writeHead(404); res.end('Not found'); return; }
+    res.writeHead(200, { 'content-type': 'text/calendar; charset=utf-8' }); res.end(calendars.get(name)); return;
+  }
   if (u.pathname.startsWith('/resend/')) {
     const json = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (u.pathname === '/resend/put' && req.method === 'POST') {
@@ -115,6 +124,7 @@ const env = {
   EMAIL_FROM: 'Hub <hub@example.test>',
   SUPABASE_URL: '', SUPABASE_SERVICE_ROLE_KEY: '',
   UPTIME_TEST_HOST: `127.0.0.1:${SITE_PORT}`,
+  CALENDAR_TEST_HOST: `127.0.0.1:${SITE_PORT}`,
   // Weekly-report suggestions on, with the Claude API played by the fake website.
   ANTHROPIC_API_KEY: 'e2e-anthropic-key', ANTHROPIC_BASE_URL: `http://127.0.0.1:${SITE_PORT}/anthropic`,
   HUB_E2E: '1',

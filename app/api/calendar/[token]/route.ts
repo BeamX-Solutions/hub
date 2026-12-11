@@ -28,7 +28,7 @@ const ymd = (d: string) => d.replace(/-/g, '');
 // Lagos is UTC+1 all year (no daylight saving), so local times convert to UTC by taking an hour off.
 const stampOf = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 const local = (day: string, hhmm: string) => new Date(`${day}T${hhmm}:00+01:00`);
-const path = (e: CalendarEvent) => ({ event: '/team/calendar/events/', task: '/team/tasks/', renewal: '/team/renewals/', invoice: '/team/invoices/' })[e.kind] + e.id;
+const path = (e: CalendarEvent) => ({ event: '/team/calendar/events/', task: '/team/tasks/', renewal: '/team/renewals/', invoice: '/team/invoices/', outside: '/team/calendar?' })[e.kind] + e.id; // the feed never has 'outside' entries
 
 function summary(e: CalendarEvent): string {
   const client = e.client_name ? ` · ${e.client_name}` : '';

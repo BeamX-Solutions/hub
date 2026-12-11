@@ -737,3 +737,33 @@ alter table report_suggestions add constraint report_suggestions_kind_check
 alter table report_suggestions add column if not exists project_id int references projects(id) on delete set null;
 alter table report_suggestions add column if not exists milestone_id int references milestones(id) on delete set null;
 alter table report_suggestions add column if not exists assignee_reason text;
+
+-- ---- Other calendars in Hub ----
+-- Each team member can add the private iCal link of their own Google, Zoho or Outlook calendar. Hub reads it every
+-- 15 minutes or so (lib/calendar-sync.ts) and keeps the next few months in calendar_busy, one row per event per
+-- Lagos day. The owner sees titles and places; everyone else only sees that they are busy, and only for events
+-- marked busy (busy = false for "free"/transparent ones). The link is a secret, so it is kept encrypted.
+create table if not exists calendar_sources (
+  user_id      int primary key references users(id) on delete cascade,
+  url_enc      text not null,                  -- encrypted with ENCRYPTION_KEY (lib/crypto.ts)
+  host         text not null,                  -- shown on the page, e.g. calendar.google.com
+  added_at     timestamptz not null default now(),
+  checked_at   timestamptz,                    -- last attempt
+  synced_at    timestamptz,                    -- last success
+  error        text,                           -- why the last attempt failed, null when it worked
+  event_count  int not null default 0
+);
+create table if not exists calendar_busy (
+  id          bigserial primary key,
+  user_id     int not null references users(id) on delete cascade,
+  day         date not null,
+  start_time  time,                            -- null = all day
+  end_time    time,                            -- 24:00 when it runs past midnight
+  title       text not null default '',
+  location    text,
+  busy        boolean not null default true
+);
+create index if not exists calendar_busy_day on calendar_busy (day, user_id);
+create index if not exists calendar_busy_user on calendar_busy (user_id);
+alter table calendar_sources enable row level security;
+alter table calendar_busy enable row level security;
