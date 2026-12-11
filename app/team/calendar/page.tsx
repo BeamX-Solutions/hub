@@ -6,7 +6,7 @@ import { todayISO } from '@/lib/format';
 import { kindLabel } from '@/lib/renewals';
 import { addDays, weekStart } from '@/lib/time';
 import { eventTime } from '@/lib/events';
-import { getCalendarSource } from '@/lib/calendar-sync';
+import { listCalendarSources } from '@/lib/calendar-sync';
 
 export const metadata = { title: 'Calendar' };
 
@@ -25,7 +25,7 @@ const label = (e: CalendarEvent) =>
   : e.kind === 'renewal' ? `${e.title} (${kindLabel[e.detail as keyof typeof kindLabel]?.toLowerCase() ?? 'renewal'})`
   : e.kind === 'invoice' ? `${e.title} due · ${e.client_name}` : e.title;
 const sub = (e: CalendarEvent) =>
-  e.kind === 'outside' ? (mine(e) ? [eventTime(e), e.detail, 'from your own calendar'].filter(Boolean).join(' · ') : 'from their own calendar')
+  e.kind === 'outside' ? (mine(e) ? [eventTime(e), e.detail, `from your ${e.client_name ?? 'own'} calendar`].filter(Boolean).join(' · ') : 'from their own calendar')
   : e.kind === 'event' ? [e.start_time ? eventTime(e) : 'All day', e.client_name, e.detail].filter(Boolean).join(' · ')
   : e.kind === 'task' ? [e.client_name ?? 'Internal', e.detail ?? 'Unassigned'].join(' · ')
   : e.kind === 'invoice' ? e.detail : e.client_name ?? 'BeamX';
@@ -69,9 +69,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const shown = ([] as string[]).concat(sp.show ?? []).filter((k) => KINDS.some((x) => x.key === k)) as CalendarKind[];
   const kinds = shown.length ? shown : KINDS.map((k) => k.key);
 
-  const [events, source] = await Promise.all([
+  const [events, sources] = await Promise.all([
     calendarEvents(gridStart, gridEnd, { kinds, userId: view === 'mine' ? me.id : null, viewerId: me.id }),
-    getCalendarSource(me.id),
+    listCalendarSources(me.id),
   ]);
   const days: string[] = [];
   for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) days.push(d);
@@ -88,15 +88,15 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHead title="Calendar" sub="Events, task due dates, renewals, invoices due and the team's own calendars, on one month.">
-        <Link href="/team/calendar/subscribe" className="btn btn--ghost btn--sm">{source ? 'Calendar links' : 'Connect my calendar'}</Link>
+        <Link href="/team/calendar/subscribe" className="btn btn--ghost btn--sm">{sources.length ? 'Calendar links' : 'Connect my calendar'}</Link>
         <Link href={`/team/calendar/new${month === today.slice(0, 7) ? '' : `?day=${first}`}`} className="btn btn--sm">Add event</Link>
       </PageHead>
       {sp.did && DID[sp.did] && <p className="notice" role="status" style={{ marginBottom: 16 }}><span>{DID[sp.did]}</span></p>}
-      {source?.error && (
-        <p className="notice notice--warn" style={{ marginBottom: 16 }}>
-          <span>Hub couldn&apos;t read your calendar lately: {source.error} <Link href="/team/calendar/subscribe#own">Check the link</Link></span>
+      {sources.filter((src) => src.error).map((src) => (
+        <p key={src.id} className="notice notice--warn" style={{ marginBottom: 16 }}>
+          <span>Hub couldn&apos;t read your {src.name} calendar lately: {src.error} <Link href="/team/calendar/subscribe#own">Check the link</Link></span>
         </p>
-      )}
+      ))}
 
       <nav className="tabs" aria-label="Whose calendar">
         <Link href={`/team/calendar?month=${month}`} className="tab" aria-current={view === 'team' ? 'page' : undefined}>Team calendar</Link>

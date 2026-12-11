@@ -744,7 +744,8 @@ alter table report_suggestions add column if not exists assignee_reason text;
 -- Lagos day. The owner sees titles and places; everyone else only sees that they are busy, and only for events
 -- marked busy (busy = false for "free"/transparent ones). The link is a secret, so it is kept encrypted.
 create table if not exists calendar_sources (
-  user_id      int primary key references users(id) on delete cascade,
+  id           serial primary key,
+  user_id      int not null references users(id) on delete cascade,
   url_enc      text not null,                  -- encrypted with ENCRYPTION_KEY (lib/crypto.ts)
   host         text not null,                  -- shown on the page, e.g. calendar.google.com
   added_at     timestamptz not null default now(),
@@ -767,3 +768,19 @@ create index if not exists calendar_busy_day on calendar_busy (day, user_id);
 create index if not exists calendar_busy_user on calendar_busy (user_id);
 alter table calendar_sources enable row level security;
 alter table calendar_busy enable row level security;
+
+-- Several calendars per person (e.g. Google and Zoho), up to 5. calendar_sources was first keyed by user_id; this
+-- gives it its own id (existing links keep theirs), a name, and ties each calendar_busy row to its calendar.
+alter table calendar_sources add column if not exists id serial;
+alter table calendar_sources add column if not exists name text not null default '';
+do $$ begin
+  if exists (select 1 from pg_constraint where conrelid = 'calendar_sources'::regclass and contype = 'p'
+             and pg_get_constraintdef(oid) = 'PRIMARY KEY (user_id)') then
+    alter table calendar_sources drop constraint calendar_sources_pkey;
+    alter table calendar_sources add primary key (id);
+  end if;
+end $$;
+create index if not exists calendar_sources_user on calendar_sources (user_id);
+alter table calendar_busy add column if not exists source_id int references calendar_sources(id) on delete cascade;
+update calendar_busy b set source_id = s.id from calendar_sources s where b.source_id is null and s.user_id = b.user_id;
+create index if not exists calendar_busy_source on calendar_busy (source_id);

@@ -211,30 +211,46 @@ export function readCalendar(text: string, from: string, to: string): BusyRow[] 
 
 const windowDays = () => { const today = todayISO(); return { from: addDays(today, -PAST_DAYS), to: addDays(today, FUTURE_DAYS) }; };
 
-async function store(userId: number, rows: BusyRow[]) {
+async function store(source: { id: number; user_id: number }, rows: BusyRow[]) {
   await db().begin(async (tx) => {
-    await tx`delete from calendar_busy where user_id = ${userId}`;
+    await tx`delete from calendar_busy where source_id = ${source.id}`;
     for (let i = 0; i < rows.length; i += 500) {
-      const chunk = rows.slice(i, i + 500).map((r) => ({ user_id: userId, ...r }));
-      await tx`insert into calendar_busy ${tx(chunk, 'user_id', 'day', 'start_time', 'end_time', 'title', 'location', 'busy')}`;
+      const chunk = rows.slice(i, i + 500).map((r) => ({ user_id: source.user_id, source_id: source.id, ...r }));
+      await tx`insert into calendar_busy ${tx(chunk, 'user_id', 'source_id', 'day', 'start_time', 'end_time', 'title', 'location', 'busy')}`;
     }
-    await tx`update calendar_sources set checked_at = now(), synced_at = now(), error = null, event_count = ${rows.length} where user_id = ${userId}`;
+    await tx`update calendar_sources set checked_at = now(), synced_at = now(), error = null, event_count = ${rows.length} where id = ${source.id}`;
   });
 }
 
-// ---- the person's link
+// ---- the person's calendars
 
-export type CalendarSource = { host: string; added_at: Date; checked_at: Date | null; synced_at: Date | null; error: string | null; event_count: number };
+export const MAX_CALENDARS = 5;
 
-export async function getCalendarSource(userId: number): Promise<CalendarSource | null> {
-  const [row] = await db()<CalendarSource[]>`select host, added_at, checked_at, synced_at, error, event_count from calendar_sources where user_id = ${userId}`;
-  return row ?? null;
+/** "Google", "Zoho", "Outlook" or "iCloud" from the link's host, for a calendar saved without a name. */
+export function serviceName(host: string): string {
+  if (host.includes('google')) return 'Google';
+  if (host.includes('zoho')) return 'Zoho';
+  if (host.includes('outlook')) return 'Outlook';
+  if (host.includes('icloud')) return 'iCloud';
+  return 'Calendar';
+}
+
+export type CalendarSource = { id: number; name: string; host: string; added_at: Date; checked_at: Date | null; synced_at: Date | null; error: string | null; event_count: number };
+
+export async function listCalendarSources(userId: number): Promise<CalendarSource[]> {
+  const rows = await db()<CalendarSource[]>`select id, name, host, added_at, checked_at, synced_at, error, event_count
+    from calendar_sources where user_id = ${userId} order by added_at, id`;
+  return rows.map((r) => ({ ...r, name: r.name || serviceName(r.host) }));
 }
 
 /** Reads the calendar first and only keeps the link if that worked. Returns how many entries it found, or the problem. */
-export async function saveCalendarSource(userId: number, raw: string): Promise<{ count: number } | { error: string }> {
+export async function addCalendarSource(userId: number, raw: string, name: string): Promise<{ count: number; name: string } | { error: string }> {
   const checked = checkCalendarUrl(raw);
   if ('error' in checked) return checked;
+  const sql = db();
+  const existing = await sql<{ url_enc: string }[]>`select url_enc from calendar_sources where user_id = ${userId}`;
+  if (existing.length >= MAX_CALENDARS) return { error: `You can connect up to ${MAX_CALENDARS} calendars. Remove one first.` };
+  if (existing.some((e) => { try { return decrypt(e.url_enc) === checked.url; } catch { return false; } })) return { error: 'That calendar is already connected.' };
   let rows: BusyRow[];
   try {
     const { from, to } = windowDays();
@@ -244,42 +260,51 @@ export async function saveCalendarSource(userId: number, raw: string): Promise<{
     throw e;
   }
   const host = new URL(checked.url).hostname;
-  await db()`insert into calendar_sources (user_id, url_enc, host) values (${userId}, ${encrypt(checked.url)}, ${host})
-    on conflict (user_id) do update set url_enc = excluded.url_enc, host = excluded.host, added_at = now(), error = null`;
-  await store(userId, rows);
-  return { count: rows.length };
+  const label = name.trim().slice(0, 60) || serviceName(host);
+  const [src] = await sql<{ id: number; user_id: number }[]>`insert into calendar_sources (user_id, url_enc, host, name)
+    values (${userId}, ${encrypt(checked.url)}, ${host}, ${label}) returning id, user_id`;
+  await store(src, rows);
+  return { count: rows.length, name: label };
 }
 
-export async function removeCalendarSource(userId: number) {
-  await db().begin(async (tx) => {
-    await tx`delete from calendar_busy where user_id = ${userId}`;
-    await tx`delete from calendar_sources where user_id = ${userId}`;
-  });
+/** Removes one of the person's calendars and what Hub read from it (calendar_busy rows go with it). */
+export async function removeCalendarSource(userId: number, id: number): Promise<boolean> {
+  return (await db()`delete from calendar_sources where id = ${id} and user_id = ${userId} returning id`).length > 0;
 }
 
-/** Reads one person's calendar again. Keeps what it had when the calendar can't be read, and records why. */
-export async function syncCalendar(userId: number): Promise<boolean> {
+/** Reads one calendar again. Keeps what it had when the calendar can't be read, and records why. */
+async function syncSource(id: number): Promise<boolean> {
   const sql = db();
-  const [src] = await sql<{ url_enc: string }[]>`select url_enc from calendar_sources where user_id = ${userId}`;
+  const [src] = await sql<{ id: number; user_id: number; url_enc: string }[]>`select id, user_id, url_enc from calendar_sources where id = ${id}`;
   if (!src) return false;
   try {
     const { from, to } = windowDays();
-    await store(userId, readCalendar(await fetchCalendar(decrypt(src.url_enc)), from, to));
+    await store(src, readCalendar(await fetchCalendar(decrypt(src.url_enc)), from, to));
     return true;
   } catch (e) {
     const message = e instanceof SyncError ? e.message : 'Something went wrong reading the calendar. Hub will try again later.';
     if (!(e instanceof SyncError)) console.error('calendar sync failed', e);
-    await sql`update calendar_sources set checked_at = now(), error = ${message} where user_id = ${userId}`;
+    await sql`update calendar_sources set checked_at = now(), error = ${message} where id = ${id}`;
     return false;
   }
 }
 
+/** "Update now" on one of the person's own calendars (the id is checked against them). */
+export async function refreshCalendarSource(userId: number, id: number): Promise<{ count: number } | { error: string }> {
+  const [src] = await db()<{ checked_at: Date | null }[]>`select checked_at from calendar_sources where id = ${id} and user_id = ${userId}`;
+  if (!src) return { error: 'That calendar is no longer connected.' };
+  if (src.checked_at && Date.now() - new Date(src.checked_at).getTime() < 60_000) return { error: 'Hub read that calendar less than a minute ago. Try again shortly.' };
+  const ok = await syncSource(id);
+  const [after] = await db()<{ event_count: number; error: string | null }[]>`select event_count, error from calendar_sources where id = ${id}`;
+  return ok ? { count: after?.event_count ?? 0 } : { error: after?.error ?? "Hub couldn't read that calendar." };
+}
+
 /** Calendars not read for 15 minutes, for active team members, a few at a time (called from the uptime cron). */
 export async function syncDueCalendars(): Promise<{ synced: number; failed: number }> {
-  const due = await db()<{ user_id: number }[]>`
-    select s.user_id from calendar_sources s join users u on u.id = s.user_id
+  const due = await db()<{ id: number }[]>`
+    select s.id from calendar_sources s join users u on u.id = s.user_id
     where u.kind = 'staff' and u.active and (s.checked_at is null or s.checked_at < now() - make_interval(mins => ${SYNC_EVERY_MINUTES - 1}))
     order by s.checked_at nulls first limit 10`;
-  const results = await Promise.all(due.map((d) => syncCalendar(d.user_id)));
+  const results = await Promise.all(due.map((d) => syncSource(d.id)));
   return { synced: results.filter(Boolean).length, failed: results.filter((r) => !r).length };
 }

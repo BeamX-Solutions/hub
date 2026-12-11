@@ -59,9 +59,11 @@ export async function calendarEvents(from: string, to: string, f: { kinds: Calen
   }
   if (f.kinds.includes('outside') && f.viewerId) {
     parts.push(sql<CalendarEvent[]>`
-      select 'outside' as kind, b.id::int as id, b.day::text as day, coalesce(nullif(b.title, ''), 'Busy') as title, null as client_name,
+      select 'outside' as kind, b.id::int as id, b.day::text as day, coalesce(nullif(b.title, ''), 'Busy') as title,
+             coalesce(nullif(s.name, ''), s.host) as client_name, -- for 'outside': which of the person's calendars
              b.location as detail, 'mine' as status, false as late, to_char(b.start_time, 'HH24:MI') as start_time, to_char(b.end_time, 'HH24:MI') as end_time
-      from calendar_busy b where b.user_id = ${f.viewerId} and b.day between ${from} and ${to}`);
+      from calendar_busy b left join calendar_sources s on s.id = b.source_id
+      where b.user_id = ${f.viewerId} and b.day between ${from} and ${to}`);
     if (!f.userId) parts.push(othersBusy(from, to, f.viewerId));
   }
   const all = (await Promise.all(parts)).flat();
