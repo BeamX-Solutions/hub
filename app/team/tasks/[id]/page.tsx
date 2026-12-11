@@ -9,6 +9,7 @@ import { timeTrackingOn } from '@/lib/settings';
 import { getTimer, listEntries, taskMinutes } from '@/lib/time';
 import { TaskTime } from '../../time/parts';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
+import { planOptions } from '@/lib/milestones';
 import { listRequestsForTeam } from '@/lib/requests';
 import { getTask } from '@/lib/tasks';
 import { listStaff } from '@/lib/users';
@@ -20,9 +21,9 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const id = Number((await params).id);
   const task = Number.isInteger(id) ? await getTask(id) : null;
   if (!task) notFound();
-  const [staff, clients, openRequests, timeEntries, timeTotal, timer, timeOn] = await Promise.all([
+  const [staff, clients, openRequests, timeEntries, timeTotal, timer, timeOn, plans] = await Promise.all([
     listStaff(), clientOptions(), listRequestsForTeam({ statuses: OPEN_REQUEST_STATUSES }),
-    listEntries({ taskId: id, limit: 20 }), taskMinutes(id), getTimer(me.id), timeTrackingOn(),
+    listEntries({ taskId: id, limit: 20 }), taskMinutes(id), getTimer(me.id), timeTrackingOn(), planOptions(task.project_id),
   ]);
   // Keep the task's current request in the list even if it has since been closed.
   const requests = task.request_id && !openRequests.some((r) => r.id === task.request_id)
@@ -35,7 +36,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
     <div className="narrow-form">
       <PageHead
         title={task.title}
-        crumbs={<><Link href="/team/tasks">Tasks</Link> / #{task.id}</>}
+        crumbs={<><Link href="/team/tasks">Tasks</Link> / #{task.id}{task.project_id && <> · <Link href={`/team/projects/${task.project_id}`}>{task.project_name}</Link>{task.milestone_name && <> → {task.milestone_name}</>}</>}</>}
         sub={<>
           {task.schedule_id
             ? <>Made by a <Link href={`/team/tasks/recurring/${task.schedule_id}`}>recurring task</Link> · {fmtDateTime(task.created_at)}</>
@@ -49,7 +50,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <div className="card__body">
           <ActionForm action={updateTaskAction} reset={false}>
             <input type="hidden" name="id" value={task.id} />
-            <TaskFields task={task} staff={staffOptions} clients={clients} requests={requests} />
+            <TaskFields task={task} staff={staffOptions} clients={clients} requests={requests} plans={plans} />
             <div><SubmitButton pending="Saving…">Save changes</SubmitButton></div>
           </ActionForm>
         </div>

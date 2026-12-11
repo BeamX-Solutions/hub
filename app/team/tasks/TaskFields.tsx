@@ -1,18 +1,22 @@
 import { PRIORITIES, TASK_STATUSES, priorityLabel, taskStatusLabel } from '@/lib/labels';
 import { dayISO } from '@/lib/format';
+import type { PlanOption } from '@/lib/milestones';
 import type { Task } from '@/lib/tasks';
 
 type Option = { id: number; name: string };
 
 /** The fields shared by the new-task and edit-task forms. */
-export function TaskFields({ task, staff, clients, requests, defaults = {} }: {
+export function TaskFields({ task, staff, clients, requests, plans, defaults = {} }: {
   task?: Task;
   staff: Option[];
   clients: Option[];
   requests: { id: number; title: string; client_name: string }[];
-  defaults?: { clientId?: number; assigneeId?: number; status?: string };
+  plans: PlanOption[];
+  /** plan: "p:<project id>" or "m:<milestone id>". */
+  defaults?: { clientId?: number; assigneeId?: number; status?: string; plan?: string };
 }) {
   const assigned = task ? task.assignee_ids : defaults.assigneeId ? [defaults.assigneeId] : [];
+  const plan = task ? (task.milestone_id ? `m:${task.milestone_id}` : task.project_id ? `p:${task.project_id}` : '') : defaults.plan ?? '';
   return (
     <>
       <div className="field">
@@ -64,6 +68,19 @@ export function TaskFields({ task, staff, clients, requests, defaults = {} }: {
             {requests.map((r) => <option key={r.id} value={r.id}>#{r.id} {r.title} ({r.client_name})</option>)}
           </select>
         </div>
+      </div>
+      <div className="field">
+        <label htmlFor="plan">Project</label>
+        <select id="plan" name="plan" defaultValue={plan}>
+          <option value="">None</option>
+          {plans.map((p) => (
+            <optgroup key={p.project_id} label={`${p.client_name} · ${p.project_name}`}>
+              <option value={`p:${p.project_id}`}>{p.project_name} (no milestone)</option>
+              {p.milestones.map((m) => <option key={m.id} value={`m:${m.id}`}>{p.project_name} → {m.name}{m.done ? ' (done)' : ''}</option>)}
+            </optgroup>
+          ))}
+        </select>
+        <span className="hint">Choosing a project files the task under that project&apos;s client.</span>
       </div>
       <label className="check">
         <input type="checkbox" name="showToClient" defaultChecked={task?.show_to_client ?? true} />

@@ -131,7 +131,7 @@ export async function taskFromRequest(_prev: FormState, form: FormData): Promise
 
   const taskId = await createTask({
     title: parsed.data.title, description: '', status: 'todo', priority: req.priority, assigneeIds: assigneeId ? [assigneeId] : [],
-    clientId: req.client_id, requestId: req.id, dueOn: parsed.data.dueOn, showToClient: true, createdBy: me.id,
+    clientId: req.client_id, requestId: req.id, projectId: req.project_id, milestoneId: null, dueOn: parsed.data.dueOn, showToClient: true, createdBy: me.id,
   });
   if (req.status === 'new') await changeStatus(req.id, req.client_id, req.title, 'accepted', me, false);
   if (assigneeId && assigneeId !== me.id) {

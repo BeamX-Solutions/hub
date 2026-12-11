@@ -1,0 +1,134 @@
+import 'server-only';
+import { db } from './db';
+
+// Project plans: each project has an ordered list of milestones, and tasks can sit under one. Not server actions:
+// callers check the session first. A milestone is done only when someone marks it; "in progress" comes from its tasks.
+
+export type Milestone = {
+  id: number;
+  project_id: number;
+  position: number;
+  name: string;
+  description: string;
+  due_on: Date | null;
+  show_to_client: boolean;
+  completed_at: Date | null;
+  completed_by: number | null;
+  completer_name: string | null;
+  created_at: Date;
+  /** Tasks under it, and how many of them are done. */
+  tasks_total: number;
+  tasks_done: number;
+  /** Whether any of its tasks has been started (in progress, review or done). */
+  started: boolean;
+};
+
+export type MilestoneState = 'done' | 'in_progress' | 'not_started';
+
+export const milestoneState = (m: Pick<Milestone, 'completed_at' | 'started'>): MilestoneState =>
+  m.completed_at ? 'done' : m.started ? 'in_progress' : 'not_started';
+
+export const milestoneStateLabel: Record<MilestoneState, string> = { done: 'Done', in_progress: 'In progress', not_started: 'Not started' };
+
+/** All its tasks are done but nobody has marked the milestone done yet: the page asks whether to. */
+export const readyToClose = (m: Milestone) => !m.completed_at && m.tasks_total > 0 && m.tasks_done === m.tasks_total;
+
+const select = (sql: ReturnType<typeof db>) => sql`
+  select m.*, u.name as completer_name,
+    (select count(*)::int from tasks t where t.milestone_id = m.id) as tasks_total,
+    (select count(*)::int from tasks t where t.milestone_id = m.id and t.status = 'done') as tasks_done,
+    exists (select 1 from tasks t where t.milestone_id = m.id and t.status in ('in_progress', 'review', 'done')) as started
+  from milestones m left join users u on u.id = m.completed_by`;
+
+export async function listMilestones(projectId: number): Promise<Milestone[]> {
+  const sql = db();
+  return sql<Milestone[]>`${select(sql)} where m.project_id = ${projectId} order by m.position, m.id`;
+}
+
+export async function getMilestone(id: number): Promise<Milestone | null> {
+  const sql = db();
+  const [row] = await sql<Milestone[]>`${select(sql)} where m.id = ${id}`;
+  return row ?? null;
+}
+
+export type MilestoneFields = { name: string; description: string; dueOn: string | null };
+
+/** Adds a milestone at the end of the plan. */
+export async function createMilestone(projectId: number, f: MilestoneFields): Promise<number> {
+  const [row] = await db()`
+    insert into milestones (project_id, position, name, description, due_on)
+    values (${projectId}, (select coalesce(max(position), 0) + 1 from milestones where project_id = ${projectId}),
+            ${f.name}, ${f.description}, ${f.dueOn})
+    returning id`;
+  return row.id as number;
+}
+
+export async function updateMilestone(id: number, f: MilestoneFields) {
+  await db()`update milestones set name = ${f.name}, description = ${f.description}, due_on = ${f.dueOn} where id = ${id}`;
+}
+
+/** Swaps a milestone with the one before or after it. Positions are renumbered 1, 2, 3... first, so gaps don't matter. */
+export async function moveMilestone(id: number, dir: 'up' | 'down') {
+  await db().begin(async (sql) => {
+    const [m] = await sql`select project_id from milestones where id = ${id} for update`;
+    if (!m) return;
+    const ids = (await sql`select id from milestones where project_id = ${m.project_id} order by position, id for update`).map((r) => r.id as number);
+    const i = ids.indexOf(id), j = dir === 'up' ? i - 1 : i + 1;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    for (const [pos, mid] of ids.entries()) await sql`update milestones set position = ${pos + 1} where id = ${mid}`;
+  });
+}
+
+/** Marks a milestone done (or not). Returns false when nothing changed. */
+export async function setMilestoneDone(id: number, done: boolean, byUserId: number): Promise<boolean> {
+  const rows = await db()`
+    update milestones set completed_at = ${done ? new Date() : null}, completed_by = ${done ? byUserId : null}
+    where id = ${id} and (completed_at is null) = ${done}
+    returning id`;
+  return rows.length > 0;
+}
+
+/** Deletes a milestone. Its tasks stay on the project, outside any milestone. */
+export async function deleteMilestone(id: number) {
+  await db()`delete from milestones where id = ${id}`;
+}
+
+/** How far along each project's plan is, for the client page: milestones done and in total. */
+export async function planProgress(clientId: number): Promise<Map<number, { done: number; total: number }>> {
+  const rows = await db()<{ project_id: number; done: number; total: number }[]>`
+    select m.project_id, count(*)::int as total, count(m.completed_at)::int as done
+    from milestones m join projects p on p.id = m.project_id
+    where p.client_id = ${clientId}
+    group by m.project_id`;
+  return new Map(rows.map((r) => [r.project_id, { done: r.done, total: r.total }]));
+}
+
+export type PlanOption = {
+  project_id: number; project_name: string; client_id: number; client_name: string;
+  milestones: { id: number; name: string; done: boolean }[];
+};
+
+/**
+ * Active projects of active clients with their milestones, for the task form's "Project" picker. A project the task
+ * already belongs to is kept even if it or its client has since been archived.
+ */
+export async function planOptions(keepProjectId: number | null = null): Promise<PlanOption[]> {
+  const rows = await db()<{ project_id: number; project_name: string; client_id: number; client_name: string; m_id: number | null; m_name: string | null; m_done: boolean | null }[]>`
+    select p.id as project_id, p.name as project_name, c.id as client_id, c.name as client_name,
+           m.id as m_id, m.name as m_name, m.completed_at is not null as m_done
+    from projects p join clients c on c.id = p.client_id
+    left join milestones m on m.project_id = p.id
+    where (p.status = 'active' and c.status <> 'archived') or p.id = ${keepProjectId}
+    order by lower(c.name), lower(p.name), p.id, m.position, m.id`;
+  const out: PlanOption[] = [];
+  for (const r of rows) {
+    let p = out.at(-1);
+    if (!p || p.project_id !== r.project_id) {
+      p = { project_id: r.project_id, project_name: r.project_name, client_id: r.client_id, client_name: r.client_name, milestones: [] };
+      out.push(p);
+    }
+    if (r.m_id) p.milestones.push({ id: r.m_id, name: r.m_name ?? '', done: !!r.m_done });
+  }
+  return out;
+}

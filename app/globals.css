@@ -1101,3 +1101,33 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 .access-people legend { padding: 0 4px; }
 .avatars { display: inline-flex; }
 .avatars .avatar + .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface, #fff); }
+
+/* ---- Project plans (/team/projects/[id]) ---- */
+.plan { list-style: none; margin: 0; padding: 0; }
+.plan__item { padding: 16px 20px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.plan__item:first-child { border-top: 0; }
+.plan__head { display: flex; gap: 12px; align-items: flex-start; }
+.plan__n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; background: var(--grey-soft); color: var(--grey); }
+.plan__item--in_progress .plan__n { background: var(--warn-soft); color: var(--warn); }
+.plan__item--done .plan__n { background: var(--ok-soft); color: var(--ok); }
+.plan__progress { flex: none; display: grid; gap: 4px; justify-items: end; min-width: 110px; }
+.meter { display: block; width: 110px; height: 6px; border-radius: 3px; background: var(--grey-soft); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.plan__item--done .meter > span { background: var(--ok); }
+.plan__ready { margin: 0 0 0 38px; padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); }
+.inline-form .notice { flex-basis: 100%; }
+.plan-tasks { list-style: none; margin: 0; padding: 0; }
+.plan__item .plan-tasks { margin-left: 38px; border-left: 2px solid var(--border); }
+.plan-tasks > li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; font-size: 13.5px; }
+.plan-tasks > li + li { border-top: 1px solid var(--border); }
+.card > .plan-tasks > li { padding: 10px 20px; }
+.plan-tasks > li.is-done > a { color: var(--muted); text-decoration: line-through; }
+.plan__actions { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-left: 38px; }
+.plan__edit { flex-basis: 100%; }
+.plan__edit[open] { display: grid; gap: 12px; }
+.inline-form { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .plan__head { flex-wrap: wrap; }
+  .plan__progress { justify-items: start; margin-left: 38px; }
+  .plan__ready, .plan__actions, .plan__item .plan-tasks { margin-left: 0; }
+}

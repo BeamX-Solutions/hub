@@ -105,7 +105,7 @@ export async function searchEverything(q: string, viewer: Viewer): Promise<{ ter
       meta: [u.email, u.client_name ?? 'BeamX team', u.active ? null : 'paused'].filter((x): x is string => !!x),
     }))),
     group('projects', 'Projects', projects.map((p) => ({
-      href: `/team/clients/${p.client_id}`, title: p.name, meta: [p.client_name, p.url, p.hosting].filter((x): x is string => !!x),
+      href: `/team/projects/${p.id}`, title: p.name, meta: [p.client_name, p.url, p.hosting].filter((x): x is string => !!x),
     }))),
     group('invoices', 'Invoices', invoices.map((i) => ({
       href: `/team/invoices/${i.id}`, title: i.number, meta: [i.client_name, i.status], snippet: i.item,

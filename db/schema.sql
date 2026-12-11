@@ -672,3 +672,26 @@ alter table credential_access enable row level security;
 alter table credential_events drop constraint if exists credential_events_action_check;
 alter table credential_events add constraint credential_events_action_check
   check (action in ('reveal_password', 'reveal_notes', 'view_code', 'created', 'updated', 'archived', 'restored', 'deleted', 'access_changed'));
+
+-- ---- Project plans ----
+-- A project's plan is an ordered list of milestones (Discovery, Design, Build, Launch...). Tasks can belong to a
+-- project and to one of its milestones. A milestone is done only when someone marks it (completed_at); Hub works out
+-- "in progress" from its tasks. show_to_client: whether the client's portal timeline lists it.
+create table if not exists milestones (
+  id              serial primary key,
+  project_id      int not null references projects(id) on delete cascade,
+  position        int not null default 0,
+  name            text not null,
+  description     text not null default '',
+  due_on          date,
+  show_to_client  boolean not null default true,
+  completed_at    timestamptz,
+  completed_by    int references users(id) on delete set null,
+  created_at      timestamptz not null default now()
+);
+create index if not exists milestones_project on milestones (project_id, position);
+alter table milestones enable row level security;
+alter table tasks add column if not exists project_id int references projects(id) on delete set null;
+alter table tasks add column if not exists milestone_id int references milestones(id) on delete set null;
+create index if not exists tasks_project on tasks (project_id) where project_id is not null;
+create index if not exists tasks_milestone on tasks (milestone_id) where milestone_id is not null;

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { Activity } from '@/lib/activity';
 import { fmtDateTime } from '@/lib/format';
 
-const DONE_KINDS = ['task_done', 'work_logged', 'renewed'];
+const DONE_KINDS = ['task_done', 'work_logged', 'renewed', 'milestone_done'];
 
 /**
  * Activity as a vertical timeline: finished work gets a filled green dot, everything else an open blue ring.

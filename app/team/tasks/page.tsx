@@ -4,30 +4,34 @@ import { Avatar, DueDate, PageHead, PriorityBadge } from '@/components/ui';
 import { staffPage } from '@/lib/auth';
 import { clientOptions } from '@/lib/clients';
 import { TASK_STATUSES, taskStatusLabel } from '@/lib/labels';
+import { planOptions } from '@/lib/milestones';
 import { listTasks, type TaskFilter } from '@/lib/tasks';
 import { listStaff } from '@/lib/users';
 import { moveTask, takeTask } from './actions';
 
 export const metadata = { title: 'Tasks' };
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; client?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; client?: string; project?: string }> }) {
   const me = await staffPage();
-  const { who = 'all', client = 'all' } = await searchParams;
+  const { who = 'all', client = 'all', project = 'all' } = await searchParams;
   const filter: TaskFilter = {};
   if (who === 'mine') filter.assigneeId = me.id;
   else if (who === 'none') filter.assigneeId = 'none';
   else if (/^\d+$/.test(who)) filter.assigneeId = Number(who);
   if (client === 'internal') filter.clientId = 'internal';
   else if (/^\d+$/.test(client)) filter.clientId = Number(client);
+  if (/^\d+$/.test(project)) filter.projectId = Number(project);
 
-  const [tasks, staff, clients] = await Promise.all([listTasks(filter), listStaff(), clientOptions()]);
-  const query = new URLSearchParams({ ...(who !== 'all' && { who }), ...(client !== 'all' && { client }) }).toString();
+  const [tasks, staff, clients, plans] = await Promise.all([listTasks(filter), listStaff(), clientOptions(), planOptions()]);
+  const query = new URLSearchParams({ ...(who !== 'all' && { who }), ...(client !== 'all' && { client }), ...(project !== 'all' && { project }) }).toString();
+  // Only the chosen client's projects when a client is chosen.
+  const projects = plans.filter((p) => !/^\d+$/.test(client) || p.client_id === Number(client));
 
   return (
     <>
       <PageHead title="Tasks" sub="Client work, internal jobs and the backlog. Finished tasks stay visible here for 14 days.">
         <Link href="/team/tasks/recurring" className="btn btn--ghost">Recurring</Link>
-        <Link href={`/team/tasks/new${client !== 'all' && client !== 'internal' ? `?client=${client}` : ''}`} className="btn">New task</Link>
+        <Link href={`/team/tasks/new${/^\d+$/.test(project) ? `?project=${project}` : client !== 'all' && client !== 'internal' ? `?client=${client}` : ''}`} className="btn">New task</Link>
       </PageHead>
 
       <form className="filters" method="get">
@@ -44,6 +48,13 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <option value="internal">Internal only</option>
           {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </AutoSubmitSelect>
+        {projects.length > 0 && <>
+          <label htmlFor="project" className="small muted">in</label>
+          <AutoSubmitSelect id="project" name="project" defaultValue={project}>
+            <option value="all">Any project</option>
+            {projects.map((p) => <option key={p.project_id} value={p.project_id}>{client === 'all' ? `${p.client_name} · ` : ''}{p.project_name}</option>)}
+          </AutoSubmitSelect>
+        </>}
         <noscript><button className="btn btn--ghost btn--sm">Apply</button></noscript>
         {query && <Link href="/team/tasks" className="small">Clear</Link>}
       </form>
@@ -61,6 +72,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
                     <Link href={`/team/tasks/${t.id}`} className="task-card__title">{t.title}</Link>
                     <div className="small faint" style={{ marginTop: 4 }}>
                       {t.client_name ?? 'Internal'}
+                      {t.project_id && <> · <Link href={`/team/projects/${t.project_id}`}>{t.project_name}</Link>{t.milestone_name && <> → {t.milestone_name}</>}</>}
                       {t.request_id && <> · <Link href={`/team/requests/${t.request_id}`}>request</Link></>}
                     </div>
                   </div>

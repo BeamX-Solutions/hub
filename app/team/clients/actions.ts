@@ -129,6 +129,7 @@ export async function updateProjectAction(_prev: FormState, form: FormData): Pro
     await logActivity({ clientId: project.client_id, actorId: me.id, kind: 'project_edited', summary: `Project ${project.name} changed: ${changes.fields.join(', ')}`, detail: changes.detail });
   }
   revalidatePath(`/team/clients/${project.client_id}`);
+  revalidatePath(`/team/projects/${project.id}`);
   return success('Project saved.');
 }
 

@@ -235,7 +235,7 @@ async function taskFromReport(f: ReportTask, me: { id: number; name: string }, r
   const source = `From ${report.author_name}’s weekly report (${weekLabel(report.week_of).toLowerCase()}).`;
   const id = await createTask({
     title: f.title, description: [f.detail, source].filter(Boolean).join('\n\n'), status: 'todo', priority: f.priority,
-    assigneeIds: f.assigneeId ? [f.assigneeId] : [], clientId: f.clientId, requestId: null, dueOn: f.dueOn, showToClient: f.showToClient, createdBy: me.id,
+    assigneeIds: f.assigneeId ? [f.assigneeId] : [], clientId: f.clientId, requestId: null, projectId: null, milestoneId: null, dueOn: f.dueOn, showToClient: f.showToClient, createdBy: me.id,
   });
   if (f.assigneeId && f.assigneeId !== me.id) {
     await sendMail({

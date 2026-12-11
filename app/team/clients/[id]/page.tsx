@@ -7,7 +7,9 @@ import { Timeline } from '@/components/Timeline';
 import { Empty, PageHead, PriorityBadge, RequestStatusBadge } from '@/components/ui';
 import { UserRows } from '@/components/UserRows';
 import { clientActivity } from '@/lib/activity';
-import { getClient, listProjects, type Project } from '@/lib/clients';
+import { getClient, listProjects } from '@/lib/clients';
+import { planProgress } from '@/lib/milestones';
+import { ProjectFields } from '../../projects/ProjectFields';
 import { timeAgo, todayISO } from '@/lib/format';
 import { OPEN_REQUEST_STATUSES } from '@/lib/labels';
 import { listRequestsForTeam } from '@/lib/requests';
@@ -28,47 +30,15 @@ import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
 import { createProjectAction, logWork, setClientPublicStatus, updateProjectAction, viewAsClient } from '../actions';
 
-function ProjectFields({ p }: { p?: Project }) {
-  const id = (k: string) => `${k}-${p?.id ?? 'new'}`;
-  return (
-    <>
-      <div className="fields2">
-        <div className="field">
-          <label htmlFor={id('name')}>Name</label>
-          <input id={id('name')} name="name" required maxLength={80} defaultValue={p?.name} placeholder="e.g. Main website" />
-        </div>
-        <div className="field">
-          <label htmlFor={id('url')}>Live URL</label>
-          <input id={id('url')} name="url" defaultValue={p?.url ?? ''} placeholder="example.com" />
-        </div>
-      </div>
-      <div className="fields2">
-        <div className="field">
-          <label htmlFor={id('hosting')}>Hosting</label>
-          <input id={id('hosting')} name="hosting" maxLength={120} defaultValue={p?.hosting ?? ''} placeholder="e.g. Vercel + Supabase" />
-        </div>
-        <div className="field">
-          <label htmlFor={id('repo')}>Repository</label>
-          <input id={id('repo')} name="repo_url" defaultValue={p?.repo_url ?? ''} placeholder="github.com/…" />
-        </div>
-      </div>
-      <div className="field">
-        <label htmlFor={id('notes')}>Notes (team only)</label>
-        <textarea id={id('notes')} name="notes" rows={3} defaultValue={p?.notes ?? ''} placeholder="DNS, how to deploy, gotchas…" />
-      </div>
-    </>
-  );
-}
-
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await staffPage();
   const id = Number((await params).id);
   const client = Number.isInteger(id) ? await getClient(id) : null;
   if (!client) notFound();
   const monthStart = `${todayISO().slice(0, 7)}-01`;
-  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token] = await Promise.all([
+  const [projects, users, requests, activity, logins, renewals, time, timeOn, sites, wiki, plans, token, progress] = await Promise.all([
     listProjects(id), listClientUsers(id), listRequestsForTeam({ clientId: id, statuses: OPEN_REQUEST_STATUSES }),
-    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id, me), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id),
+    clientActivity(id, { visibleOnly: false, limit: 40 }), countCredentials(id, me), listRenewals({ clientId: id }), clientMinutes(id, monthStart, todayISO()), timeTrackingOn(), listMonitors({ clientId: id }), listPages({ clientId: id }), listPlans({ clientId: id }), statusToken(id), planProgress(id),
   ]);
 
   const recent = activity.slice(0, 10);
@@ -131,13 +101,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 {projects.map((p) => (
                   <li key={p.id}>
                     <div className="row row--between">
-                      <span className="item-title">{p.name}</span>
+                      <Link href={`/team/projects/${p.id}`} className="item-title">{p.name}</Link>
                       {p.status === 'archived' && <span className="badge">Archived</span>}
                     </div>
                     <div className="meta">
                       {p.url && <a href={p.url} target="_blank" rel="noreferrer">{p.url.replace(/^https?:\/\//, '')}</a>}
                       {p.hosting && <span>{p.hosting}</span>}
                       {p.repo_url && <a href={p.repo_url} target="_blank" rel="noreferrer">repo</a>}
+                      {progress.has(p.id) && <span>Plan: {progress.get(p.id)!.done} of {progress.get(p.id)!.total} milestones done</span>}
                     </div>
                     {p.notes && <p className="small muted pre" style={{ marginTop: 4 }}>{p.notes}</p>}
                     <details className="disclosure" style={{ marginTop: 4 }}>

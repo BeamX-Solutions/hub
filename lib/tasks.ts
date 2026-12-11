@@ -19,6 +19,10 @@ export type Task = {
   client_name: string | null;
   request_id: number | null;
   request_title: string | null;
+  project_id: number | null;
+  project_name: string | null;
+  milestone_id: number | null;
+  milestone_name: string | null;
   due_on: Date | null;
   show_to_client: boolean;
   created_by: number | null;
@@ -33,6 +37,7 @@ export type Task = {
 const select = (sql: ReturnType<typeof db>) => sql`
   select t.*, coalesce(a.ids, '{}') as assignee_ids, coalesce(a.names, '{}') as assignee_names,
          array_to_string(a.names, ', ') as assignee_name, c.name as client_name, r.title as request_title,
+         p.name as project_name, m.name as milestone_name,
          cr.name as creator_name, cp.name as completer_name
   from tasks t
   left join lateral (
@@ -42,6 +47,8 @@ const select = (sql: ReturnType<typeof db>) => sql`
   ) a on true
   left join clients c on c.id = t.client_id
   left join requests r on r.id = t.request_id
+  left join projects p on p.id = t.project_id
+  left join milestones m on m.id = t.milestone_id
   left join users cr on cr.id = t.created_by
   left join users cp on cp.id = t.completed_by`;
 
@@ -53,6 +60,7 @@ const order = (sql: ReturnType<typeof db>) => sql`
 export type TaskFilter = {
   assigneeId?: number | 'none';
   clientId?: number | 'internal';
+  projectId?: number;
   /** How many days of finished tasks to include (default 14). */
   doneDays?: number;
 };
@@ -64,6 +72,7 @@ export async function listTasks(f: TaskFilter = {}): Promise<Task[]> {
       ${f.assigneeId === 'none' ? sql`and not exists (select 1 from task_assignees ta where ta.task_id = t.id)`
         : f.assigneeId ? sql`and exists (select 1 from task_assignees ta where ta.task_id = t.id and ta.user_id = ${f.assigneeId})` : sql``}
       ${f.clientId === 'internal' ? sql`and t.client_id is null` : f.clientId ? sql`and t.client_id = ${f.clientId}` : sql``}
+      ${f.projectId ? sql`and t.project_id = ${f.projectId}` : sql``}
     ${order(sql)}
     limit 500`;
 }
@@ -71,6 +80,12 @@ export async function listTasks(f: TaskFilter = {}): Promise<Task[]> {
 export async function tasksForRequest(requestId: number): Promise<Task[]> {
   const sql = db();
   return sql<Task[]>`${select(sql)} where t.request_id = ${requestId} ${order(sql)}`;
+}
+
+/** Every task on a project, finished ones included, for its plan. */
+export async function tasksForProject(projectId: number): Promise<Task[]> {
+  const sql = db();
+  return sql<Task[]>`${select(sql)} where t.project_id = ${projectId} ${order(sql)}`;
 }
 
 export async function getTask(id: number): Promise<Task | null> {
@@ -88,6 +103,9 @@ export type TaskFields = {
   assigneeIds: number[];
   clientId: number | null;
   requestId: number | null;
+  /** The project and milestone it belongs to; the milestone is always one of that project's. */
+  projectId: number | null;
+  milestoneId: number | null;
   dueOn: string | null;
   showToClient: boolean;
 };
@@ -107,10 +125,10 @@ export async function createTask(t: TaskFields & { createdBy: number }): Promise
   return db().begin(async (tx) => {
     const sql = tx as unknown as Sql;
     const [row] = await sql`
-      insert into tasks (title, description, status, priority, client_id, request_id, due_on, show_to_client,
-                         created_by, completed_at, completed_by)
+      insert into tasks (title, description, status, priority, client_id, request_id, project_id, milestone_id, due_on,
+                         show_to_client, created_by, completed_at, completed_by)
       values (${t.title}, ${t.description}, ${t.status}, ${t.priority}, ${t.clientId}, ${t.requestId},
-              ${t.dueOn}, ${t.showToClient}, ${t.createdBy}, ${done ? new Date() : null}, ${done ? t.createdBy : null})
+              ${t.projectId}, ${t.milestoneId}, ${t.dueOn}, ${t.showToClient}, ${t.createdBy}, ${done ? new Date() : null}, ${done ? t.createdBy : null})
       returning id`;
     await setAssignees(sql, row.id, t.assigneeIds);
     return row.id as number;
@@ -123,7 +141,8 @@ export async function updateTask(id: number, t: TaskFields, byUserId: number): P
     const sql = tx as unknown as Sql;
     await sql`
       update tasks set title = ${t.title}, description = ${t.description}, priority = ${t.priority},
-        client_id = ${t.clientId}, request_id = ${t.requestId}, due_on = ${t.dueOn},
+        client_id = ${t.clientId}, request_id = ${t.requestId}, project_id = ${t.projectId},
+        milestone_id = ${t.milestoneId}, due_on = ${t.dueOn},
         show_to_client = ${t.showToClient}, updated_at = now()
       where id = ${id}`;
     await setAssignees(sql, id, t.assigneeIds);

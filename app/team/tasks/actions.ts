@@ -3,9 +3,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireStaff, type Session } from '@/lib/auth';
-import { getClient } from '@/lib/clients';
+import { getClient, getProject } from '@/lib/clients';
 import { sendMail } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { getMilestone } from '@/lib/milestones';
 import { recordTaskDone, userEmail } from '@/lib/notify';
 import { getRequest } from '@/lib/requests';
 import { createTask, deleteTask, getTask, setTaskStatus, updateTask, type TaskFields } from '@/lib/tasks';
@@ -36,7 +37,21 @@ async function readTask(form: FormData, current: number[] = []): Promise<TaskFie
     if (!r) requestId = null;
     else clientId = r.client_id; // a task for a request always belongs to that request's client
   }
-  return { ...parsed.data, assigneeIds, clientId, requestId, showToClient: form.get('showToClient') === 'on' };
+  // "Project": "p:<project id>" for the project alone, or "m:<milestone id>" for one of its milestones.
+  const plan = String(form.get('plan') ?? '').match(/^([pm]):(\d+)$/);
+  let projectId: number | null = null, milestoneId: number | null = null;
+  if (plan) {
+    if (plan[1] === 'm') {
+      const m = await getMilestone(Number(plan[2]));
+      if (!m) return 'That milestone no longer exists.';
+      milestoneId = m.id; projectId = m.project_id;
+    } else projectId = Number(plan[2]);
+    const p = await getProject(projectId);
+    if (!p) return 'That project no longer exists.';
+    if (requestId && clientId !== p.client_id) return 'That request is for a different client than the project. Choose one that matches.';
+    clientId = p.client_id; // a task on a project always belongs to that project's client
+  }
+  return { ...parsed.data, assigneeIds, clientId, requestId, projectId, milestoneId, showToClient: form.get('showToClient') === 'on' };
 }
 
 /** Emails each person newly put on the task, except whoever did it. */
@@ -66,7 +81,8 @@ export async function createTaskAction(_prev: FormState, form: FormData): Promis
     revalidatePath('/team/tasks');
     return success(`Added "${t.title}".`);
   }
-  redirect('/team/tasks');
+  // From a project page: back to that project's plan.
+  redirect(t.projectId && form.get('back') === `/team/projects/${t.projectId}` ? `/team/projects/${t.projectId}` : '/team/tasks');
 }
 
 export async function updateTaskAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -81,6 +97,7 @@ export async function updateTaskAction(_prev: FormState, form: FormData): Promis
   if (added.length) await notifyAssignees(before.id, t.title, added, t.assigneeIds, me);
   revalidatePath(`/team/tasks/${before.id}`);
   revalidatePath('/team/tasks');
+  for (const p of new Set([before.project_id, t.projectId])) if (p) revalidatePath(`/team/projects/${p}`);
   return success('Task saved.');
 }
 
@@ -106,6 +123,7 @@ export async function takeTask(_prev: FormState, form: FormData): Promise<FormSt
   await updateTask(task.id, {
     title: task.title, description: task.description, status: task.status === 'backlog' ? 'todo' : task.status,
     priority: task.priority, assigneeIds: [me.id], clientId: task.client_id, requestId: task.request_id,
+    projectId: task.project_id, milestoneId: task.milestone_id,
     dueOn: task.due_on ? new Date(task.due_on).toISOString().slice(0, 10) : null, showToClient: task.show_to_client,
   }, me.id);
   revalidatePath('/team/tasks');
