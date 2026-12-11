@@ -784,3 +784,14 @@ create index if not exists calendar_sources_user on calendar_sources (user_id);
 alter table calendar_busy add column if not exists source_id int references calendar_sources(id) on delete cascade;
 update calendar_busy b set source_id = s.id from calendar_sources s where b.source_id is null and s.user_id = b.user_id;
 create index if not exists calendar_busy_source on calendar_busy (source_id);
+
+-- ---- People on calendar events ----
+-- Who is in an event. An event with nobody is for the whole team (e.g. "Office closed"): it shows in everyone's
+-- "My calendar" and private feed. With people, only theirs (the team calendar still shows every event).
+create table if not exists calendar_event_people (
+  event_id  int not null references calendar_events(id) on delete cascade,
+  user_id   int not null references users(id) on delete cascade,
+  primary key (event_id, user_id)
+);
+create index if not exists calendar_event_people_user on calendar_event_people (user_id);
+alter table calendar_event_people enable row level security;

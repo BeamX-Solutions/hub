@@ -6,8 +6,9 @@ import { requireStaff } from '@/lib/auth';
 import { addCalendarSource, refreshCalendarSource, removeCalendarSource } from '@/lib/calendar-sync';
 import { getClient } from '@/lib/clients';
 import { siteUrl } from '@/lib/config';
-import { createEvent, deleteEvent, getEvent, newCalendarFeed, stopCalendarFeed, updateEvent } from '@/lib/events';
+import { createEvent, deleteEvent, eventClashes, getEvent, newCalendarFeed, stopCalendarFeed, updateEvent } from '@/lib/events';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
+import { getUser } from '@/lib/users';
 import { firstError, v } from '@/lib/validation';
 
 const time = z.string().trim().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/, 'Pick a valid time.').transform((s) => (s === '' ? null : s));
@@ -30,10 +31,21 @@ export async function saveEvent(_prev: FormState, form: FormData): Promise<FormS
   if (!parsed.success) return fail(firstError(parsed.error));
   const clientId = intOrNull(form, 'clientId');
   if (clientId && !(await getClient(clientId))) return fail('That client no longer exists.');
-  const input = { ...parsed.data, clientId };
+  // People already in the event may stay even if paused; anyone new must be active staff.
+  const current = id ? (await getEvent(id))?.people_ids ?? [] : [];
+  const peopleIds = [...new Set(form.getAll('peopleIds').map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  for (const p of peopleIds) {
+    if (current.includes(p)) continue;
+    const u = await getUser(p);
+    if (!u || u.kind !== 'staff' || !u.active) return fail('Choose active team members.');
+  }
+  const input = { ...parsed.data, clientId, peopleIds };
   const saved = id ?? (await createEvent(input, me.id));
   if (id) await updateEvent(id, input);
   revalidatePath('/team/calendar');
+  // When someone in it is busy then, go to the event so the warning is seen; otherwise back to the month.
+  const event = await getEvent(saved);
+  if (event && (await eventClashes(event)).length) redirect(`/team/calendar/events/${saved}?did=${id ? 'saved' : 'added'}`);
   redirect(`/team/calendar?month=${parsed.data.day.slice(0, 7)}&event=${saved}${id ? '&did=saved' : '&did=added'}`);
 }
 

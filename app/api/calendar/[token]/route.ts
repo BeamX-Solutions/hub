@@ -7,7 +7,7 @@ import { kindLabel } from '@/lib/renewals';
 import { addDays } from '@/lib/time';
 
 // A team member's private calendar feed (iCalendar), for subscribing in Zoho Calendar, Google Calendar or Outlook:
-// all events, their own open tasks, renewals and unpaid invoices, from 60 days ago to a year ahead. The secret link
+// events they're in (or that are for the whole team), their own open tasks, renewals and unpaid invoices, from 60 days ago to a year ahead. The secret link
 // is the only key (calendar apps can't sign in); it stops working when it is replaced, turned off, or the person
 // is paused. Titles and client names only: no notes, no amounts beyond what the calendar page shows.
 export const dynamic = 'force-dynamic';
@@ -63,11 +63,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!owner) return new NextResponse('Not found', { status: 404 });
   const today = todayISO();
   const from = addDays(today, -60), to = addDays(today, 365);
+  // Renewals and invoices for everyone; events they're in (or for the whole team) and their own tasks.
   const [shared, mine] = await Promise.all([
-    calendarEvents(from, to, { kinds: ['event', 'renewal', 'invoice'] }),
-    calendarEvents(from, to, { kinds: ['task'], userId: owner.id }),
+    calendarEvents(from, to, { kinds: ['renewal', 'invoice'] }),
+    calendarEvents(from, to, { kinds: ['event', 'task'], userId: owner.id }),
   ]);
-  const items = [...shared, ...mine.filter((t) => t.status !== 'done')];
+  const items = [...shared, ...mine.filter((t) => t.kind !== 'task' || t.status !== 'done')];
   const host = new URL(siteUrl).hostname;
   const stamp = stampOf(new Date());
   const lines = [

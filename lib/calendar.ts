@@ -17,10 +17,12 @@ export type CalendarEvent = {
   late: boolean;          // past its date and not finished
   start_time: string | null; // events only: HH:MM (Lagos), null = all day
   end_time: string | null;
+  people?: string | null;    // events only: who is in it, null = the whole team
 };
 
 /**
- * userId: only that person's tasks (and, with 'outside', only their own calendar).
+ * userId: only that person's tasks, the events they're in or that are for the whole team (nobody in them), and
+ * with 'outside' only their own calendar.
  * viewerId: who is looking. Entries from their own calendar come with titles; other people's only as busy times,
  * one entry per person per day, and the SQL never reads anyone else's titles or places.
  */
@@ -31,9 +33,11 @@ export async function calendarEvents(from: string, to: string, f: { kinds: Calen
   if (f.kinds.includes('event')) {
     parts.push(sql<CalendarEvent[]>`
       select 'event' as kind, e.id, e.day::text as day, e.title, c.name as client_name, e.location as detail,
-             'event' as status, false as late, to_char(e.start_time, 'HH24:MI') as start_time, to_char(e.end_time, 'HH24:MI') as end_time
+             'event' as status, false as late, to_char(e.start_time, 'HH24:MI') as start_time, to_char(e.end_time, 'HH24:MI') as end_time,
+             (select string_agg(u.name, ', ' order by u.name) from calendar_event_people p join users u on u.id = p.user_id where p.event_id = e.id) as people
       from calendar_events e left join clients c on c.id = e.client_id
-      where e.day between ${from} and ${to}`);
+      where e.day between ${from} and ${to} ${f.userId ? sql`and (exists (select 1 from calendar_event_people p where p.event_id = e.id and p.user_id = ${f.userId})
+        or not exists (select 1 from calendar_event_people p where p.event_id = e.id))` : sql``}`);
   }
   if (f.kinds.includes('task')) {
     parts.push(sql<CalendarEvent[]>`

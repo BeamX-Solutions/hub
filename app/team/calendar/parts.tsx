@@ -2,9 +2,12 @@ import { ActionForm, SubmitButton } from '@/components/forms';
 import type { CalendarEntry } from '@/lib/events';
 import { saveEvent } from './actions';
 
-/** Add or edit a calendar event. Times are optional (none = all day). */
-export function EventForm({ event, clients, day }: { event?: CalendarEntry; clients: { id: number; name: string }[]; day?: string }) {
+/** Add or edit a calendar event. Times are optional (none = all day); nobody ticked = the whole team. */
+export function EventForm({ event, clients, staff, day, me }: {
+  event?: CalendarEntry; clients: { id: number; name: string }[]; staff: { id: number; name: string }[]; day?: string; me?: number;
+}) {
   const e = event;
+  const people = e ? e.people_ids : me ? [me] : [];
   return (
     <ActionForm action={saveEvent} reset={false}>
       {e && <input type="hidden" name="id" value={e.id} />}
@@ -27,6 +30,14 @@ export function EventForm({ event, clients, day }: { event?: CalendarEntry; clie
         </div>
       </div>
       <p className="hint" style={{ marginTop: -6 }}>Lagos time. Leave the times empty for an all-day event.</p>
+      <fieldset className="access-people">
+        <legend className="small muted">Who&apos;s in it? Tick nobody for something for the whole team, like &quot;Office closed&quot;.</legend>
+        {staff.map((s) => (
+          <label key={s.id} className="check small">
+            <input type="checkbox" name="peopleIds" value={s.id} defaultChecked={people.includes(s.id)} /> {s.name}
+          </label>
+        ))}
+      </fieldset>
       <div className="fields2">
         <div className="field">
           <label htmlFor="clientId">Client <span className="faint">(optional)</span></label>

@@ -26,7 +26,7 @@ const label = (e: CalendarEvent) =>
   : e.kind === 'invoice' ? `${e.title} due · ${e.client_name}` : e.title;
 const sub = (e: CalendarEvent) =>
   e.kind === 'outside' ? (mine(e) ? [eventTime(e), e.detail, `from your ${e.client_name ?? 'own'} calendar`].filter(Boolean).join(' · ') : 'from their own calendar')
-  : e.kind === 'event' ? [e.start_time ? eventTime(e) : 'All day', e.client_name, e.detail].filter(Boolean).join(' · ')
+  : e.kind === 'event' ? [e.start_time ? eventTime(e) : 'All day', e.client_name, e.people ?? 'Whole team', e.detail].filter(Boolean).join(' · ')
   : e.kind === 'task' ? [e.client_name ?? 'Internal', e.detail ?? 'Unassigned'].join(' · ')
   : e.kind === 'invoice' ? e.detail : e.client_name ?? 'BeamX';
 const cls = (e: CalendarEvent) =>
