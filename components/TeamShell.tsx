@@ -27,6 +27,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
   const timeOn = await timeTrackingOn();
   return (
     <div className="shell">
+      <a href="#main" className="skip-link">Skip to content</a>
       <aside className="sidebar">
         <Brand href="/team" sub="BeamX team" tone="light" />
         <NavMenu>
@@ -79,7 +80,7 @@ export async function TeamShell({ me, children }: { me: Session; children: React
           </div>
         </div>
       </aside>
-      <main className="main"><BackLink />{children}</main>
+      <main className="main" id="main" tabIndex={-1}><BackLink />{children}</main>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import type { Session } from '@/lib/auth';
 export function PortalShell({ me, children }: { me: Session; children: React.ReactNode }) {
   return (
     <>
+      <a href="#main" className="skip-link">Skip to content</a>
       {me.preview && (
         <div className="preview-bar" role="status">
           <span>
@@ -45,7 +46,7 @@ export function PortalShell({ me, children }: { me: Session; children: React.Rea
           </div>
         </div>
       </header>
-      <main className="portal-main"><BackLink />{me.preview ? <fieldset disabled className="preview-lock">{children}</fieldset> : children}</main>
+      <main className="portal-main" id="main" tabIndex={-1}><BackLink />{me.preview ? <fieldset disabled className="preview-lock">{children}</fieldset> : children}</main>
     </>
   );
 }

@@ -25,6 +25,7 @@ How to run and deploy: see README.md.
 - Client-side reads and writes must be scoped by `session.clientId` in the SQL itself (e.g. `getRequestForClient`). Never trust ids from the form.
 - Internal comments (`request_comments.internal`) and `clients.notes` / `projects.notes` are never shown to clients. Only `activity.client_visible` entries appear in the client's work log.
 - Access changes (pause, role, password) bump `users.session_epoch` to sign the person out everywhere.
+- `middleware.ts` sets a Content-Security-Policy with a fresh nonce on every page (scripts: `'self'`, the nonce and `'strict-dynamic'`; no inline scripts or `on…=` handlers). Next.js puts the nonce on its own scripts. An inline script of our own must read the `x-nonce` request header and carry it; anything loaded from another site (scripts, images, fonts, fetch) must be added to the policy there, or it is blocked in the browser. The e2e tests don't run JavaScript, so check such changes in a real browser.
 - Vault logins: admins see all; other staff only logins with `credentials.everyone` or a `credential_access` row for them. Every read goes through `canSee()` in `lib/vault.ts` (list, page, reveal, search, counts, access log), so pass the session as the viewer. Only admins change access.
 
 ## Local development

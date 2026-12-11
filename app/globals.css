@@ -39,7 +39,7 @@
     --border-strong: #354155;
     --text: #e6e9ef;
     --muted: #a0a9b8;
-    --faint: #737d8c;
+    --faint: #8a94a3;
     --accent: #5a95ff;
     --accent-hover: #7eacff;
     --accent-soft: #15284a;
@@ -67,7 +67,7 @@
   --border-strong: #354155;
   --text: #e6e9ef;
   --muted: #a0a9b8;
-  --faint: #737d8c;
+  --faint: #8a94a3;
   --accent: #5a95ff;
   --accent-hover: #7eacff;
   --accent-soft: #15284a;
@@ -914,6 +914,8 @@ textarea.mono { font-size: 13.5px; line-height: 1.55; }
   .topbar__right { margin-left: auto; }
   .topbar__nav { order: 3; width: 100%; margin: 0; overflow-x: auto; gap: 18px; min-height: 42px; scrollbar-width: none; }
   .topbar__nav::-webkit-scrollbar { display: none; }
+  /* The menu scrolls sideways on phones: fade its right edge so it's clear there is more. */
+  .topbar__nav { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); padding-right: 28px; }
 }
 @media (max-width: 780px) { .topbar__nav { gap: 16px; } .topbar__right { gap: 10px; } }
 
@@ -1176,3 +1178,8 @@ summary .btn { white-space: normal; text-align: left; max-width: 100%; }
 /* The team's next 7 days on a weekly report */
 .workload td, .workload th { padding: 6px 10px; font-size: 13px; }
 .workload tr.is-full td { color: var(--warn); }
+
+/* "Skip to content": first thing a keyboard user reaches; hidden until it has focus. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 8px; background: var(--accent); color: var(--accent-text); font-weight: 600; }
+.skip-link:focus { top: 12px; text-decoration: none; }
+main:focus { outline: none; }
