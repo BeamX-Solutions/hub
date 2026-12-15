@@ -795,3 +795,18 @@ create table if not exists calendar_event_people (
 );
 create index if not exists calendar_event_people_user on calendar_event_people (user_id);
 alter table calendar_event_people enable row level security;
+
+-- ---- Images in weekly reports and wiki pages ----
+-- Uploaded from the document editor and written into the Markdown as ![alt](/files/doc/<key>). The key is random,
+-- so one can't be guessed from another; /files/doc/<key> serves it to signed-in staff only. Images are kept when a
+-- page or report changes, since wiki revisions may still show them.
+create table if not exists doc_images (
+  id            serial primary key,
+  key           text not null unique,
+  storage_path  text not null,
+  content_type  text not null,
+  size_bytes    int not null,
+  uploaded_by   int references users(id) on delete set null,
+  created_at    timestamptz not null default now()
+);
+alter table doc_images enable row level security;

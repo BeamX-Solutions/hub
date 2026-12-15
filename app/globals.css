@@ -1202,3 +1202,24 @@ html.is-navigating main { opacity: 0.55; transition: opacity 0.2s 0.15s; }
 .task-card { grid-template-columns: minmax(0, 1fr); }
 .task-card__row { flex-wrap: wrap; row-gap: 6px; }
 .task-card__row > * { min-width: 0; }
+
+/* Tables and images in documents (components/Markdown.tsx on the page, components/DocEditor.tsx while writing) */
+.md-table { overflow-x: auto; margin: 0 0 14px; }
+.md-table table, .doc-editor__page table { border-collapse: collapse; width: 100%; font-size: 0.95em; line-height: 1.5; }
+.md-table th, .md-table td, .doc-editor__page th, .doc-editor__page td {
+  border: 1px solid var(--border-strong); padding: 6px 10px; vertical-align: top; text-align: left;
+}
+.md-table th, .doc-editor__page th { background: var(--surface-2); font-weight: 650; }
+.doc-editor__page table { margin: 0 0 14px; table-layout: fixed; }
+.doc-editor__page td p, .doc-editor__page th p { margin: 0; }
+.doc-editor__page .selectedCell { background: var(--accent-soft); }
+.md-img, .doc-editor__page img { max-width: 100%; height: auto; border-radius: 4px; vertical-align: middle; }
+.md p > .md-img:only-child { display: block; margin: 4px 0; }
+.doc-editor__page img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+.doc-toolbar__btn--text { font-size: 13px; padding: 0 8px; }
+.doc-toolbar__btn--clear { font-size: 14px; }
+.doc-toolbar__table { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; width: 100%; padding-top: 4px; margin-top: 4px; border-top: 1px solid var(--border); }
+.doc-toolbar__table > .small { margin-right: 6px; }
+.doc-editor__problem { margin: 8px 10px 0; }
+.doc-editor__status { padding: 6px 12px; border-top: 1px solid var(--border); text-align: right; }
+.md-table td:empty::before, .md-table th:empty::before { content: '\a0'; }

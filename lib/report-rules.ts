@@ -52,6 +52,31 @@ function clean(s: string): string {
  * numbered "2. Backlog"; groups may be "### Acme Bakery", "Acme Bakery:" or a short line naming a client
  * (`isGroup`). In a Backlog or Tasks section, plain sentences count as lines of work as well as bullets.
  */
+const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+
+/**
+ * Tables and images from the document editor, made readable for the rules: each body row of a table becomes a bullet
+ * with its cells joined by " – " (the header row and the --- line go), and images are dropped.
+ */
+function plainLines(body: string): string[] {
+  const rows = body.replace(/\r\n?/g, '\n').replace(/&nbsp;|\u00a0/g, ' ').replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '').split('\n');
+  const out: string[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i].includes('|') && rows[i + 1]?.includes('|') && TABLE_SEP.test(rows[i + 1])) {
+      i += 2;
+      for (; i < rows.length && rows[i].trim() && rows[i].includes('|'); i++) {
+        const cells = rows[i].trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/)
+          .map((c) => c.replace(/<br\s*\/?>/gi, ' ').replace(/\\\|/g, '|').trim()).filter(Boolean);
+        if (cells.length) out.push(`- ${cells.join(' – ')}`);
+      }
+      i--;
+      continue;
+    }
+    out.push(rows[i]);
+  }
+  return out;
+}
+
 export function readReport(body: string, isGroup: (name: string) => boolean = () => false): Line[] {
   const out: Line[] = [];
   let section: Section = 'other';
@@ -61,7 +86,7 @@ export function readReport(body: string, isGroup: (name: string) => boolean = ()
   const setSection = (sec: Section, level: number) => { section = sec; group = null; sectionLevel = level; sectionStart = out.length; };
   const sectionOf = (n: string): Section | null => (BACKLOG.test(n) ? 'backlog' : DONE.test(n) ? 'done' : null);
 
-  for (const rawLine of body.replace(/\r\n?/g, '\n').replace(/&nbsp;|\u00a0/g, ' ').split('\n')) {
+  for (const rawLine of plainLines(body)) {
     if (!rawLine.trim()) continue;
     const b = rawLine.match(BULLET);
     if (b) {

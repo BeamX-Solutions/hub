@@ -4,11 +4,14 @@ import type { ReactNode } from 'react';
 // A small Markdown renderer for wiki pages. It builds React elements directly (never HTML strings), so page
 // text can't inject markup or scripts. Supported: ## headings, paragraphs, **bold**, *italic*, `code`,
 // ``` code blocks ```, - lists, 1. lists, - [ ] steps (shown numbered), > quotes, ---, [text](https://…), bare links and
-// [[Page title]] or [[Page title|label]] links between wiki pages. A backslash before punctuation (\\*, \\_, \\[) shows the
-// character itself, as the document editor (components/DocEditor.tsx) writes them.
+// [[Page title]] or [[Page title|label]] links between wiki pages, | tables | (a <br> in a cell is a line break) and
+// ![images](/files/doc/<key>) uploaded in the editor (no other image addresses: those would show as their alt text).
+// A backslash before punctuation (\\*, \\_, \\[) shows the character itself, as the document editor
+// (components/DocEditor.tsx) writes them.
 
 const SAFE_URL = /^(https?:\/\/|mailto:|\/)/i;
-const INLINE = /(\\[\\`*_{}[\]()#+\-.!|>~<])|(`[^`\n]+`)|(\[\[[^\]\n]+\]\])|(\[[^\]\n]+\]\([^)\s]+\))|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(https?:\/\/[^\s<]*[^\s<.,:;"')\]])/g;
+const IMAGE_SRC = /^\/files\/doc\/[A-Za-z0-9_-]{16,64}$/;
+const INLINE = /(!\[[^\]\n]*\]\([^)\s]+(?:\s+"[^"\n]*")?\))|(\\[\\`*_{}[\]()#+\-.!|>~<])|(`[^`\n]+`)|(\[\[[^\]\n]+\]\])|(\[[^\]\n]+\]\([^)\s]+\))|(\*\*[^*\n]+\*\*)|(\*[^*\s][^*\n]*\*|_[^_\s][^_\n]*_)|(https?:\/\/[^\s<]*[^\s<.,:;"')\]])/g;
 
 function inline(text: string, titles: Map<string, number>, key = 'i'): ReactNode[] {
   const out: ReactNode[] = [];
@@ -16,8 +19,12 @@ function inline(text: string, titles: Map<string, number>, key = 'i'): ReactNode
   for (const m of text.matchAll(INLINE)) {
     if (m.index > last) out.push(text.slice(last, m.index));
     const k = `${key}-${n++}`;
-    const [all, escaped, code, wiki, link, bold, italic, url] = m;
-    if (escaped) out.push(escaped.slice(1));
+    const [all, image, escaped, code, wiki, link, bold, italic, url] = m;
+    if (image) {
+      const [, alt, src] = image.match(/^!\[([^\]]*)\]\(([^)\s]+)/)!;
+      const altText = alt.replace(/\\(.)/g, '$1');
+      out.push(IMAGE_SRC.test(src) ? <img key={k} src={src} alt={altText} loading="lazy" className="md-img" /> : altText);
+    } else if (escaped) out.push(escaped.slice(1));
     else if (code) out.push(<code key={k}>{code.slice(1, -1)}</code>);
     else if (wiki) {
       const [target, label] = wiki.slice(2, -2).split('|').map((s) => s.trim());
@@ -46,6 +53,14 @@ const lines = (rows: string[], titles: Map<string, number>, key: string) =>
 
 const LIST = /^(\s*)([-*]|\d+[.)])\s+(.*)$/;
 
+// | A | B | tables: a row of cells, a | --- | :---: | line under it, then body rows until a line without a |.
+const TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const isTable = (rows: string[], i: number) => rows[i].includes('|') && i + 1 < rows.length && rows[i + 1].includes('|') && TABLE_SEP.test(rows[i + 1]);
+/** A table row's cells. A \\| in a cell is a | in the text, so only unescaped pipes split. */
+const cellsOf = (row: string) => row.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+type Align = 'left' | 'center' | 'right' | undefined;
+const alignOf = (c: string): Align => (c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : c.startsWith(':') ? 'left' : undefined);
+
 export function Markdown({ text, titles = new Map() }: { text: string; titles?: Map<string, number> }) {
   // A line holding only "&nbsp;" is how an empty line from an early version of the document editor was saved.
   const rows = text.replace(/\r\n?/g, '\n').replace(/^[ \t]*&nbsp;[ \t]*$/gm, '').split('\n');
@@ -71,6 +86,26 @@ export function Markdown({ text, titles = new Map() }: { text: string; titles?: 
       continue;
     }
     if (/^\s*(-{3,}|\*{3,})\s*$/.test(row)) { blocks.push(<hr key={key} />); i++; continue; }
+    if (isTable(rows, i)) {
+      const head = cellsOf(row);
+      const align = cellsOf(rows[i + 1]).map(alignOf);
+      i += 2;
+      const body: string[][] = [];
+      while (i < rows.length && rows[i].trim() && rows[i].includes('|')) body.push(cellsOf(rows[i++]));
+      const cell = (t: string, k: string) => lines(t.split(/<br\s*\/?>/i), titles, k);
+      const style = (j: number) => (align[j] ? { textAlign: align[j] } : undefined);
+      blocks.push(
+        <div key={key} className="md-table">
+          <table>
+            {head.some(Boolean) && <thead><tr>{head.map((c, j) => <th key={j} style={style(j)}>{cell(c, `${key}-h${j}`)}</th>)}</tr></thead>}
+            <tbody>
+              {body.map((r, ri) => <tr key={ri}>{head.map((_, j) => <td key={j} style={style(j)}>{cell(r[j] ?? '', `${key}-${ri}-${j}`)}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
     if (/^\s*>/.test(row)) {
       const quote: string[] = [];
       while (i < rows.length && /^\s*>/.test(rows[i])) quote.push(rows[i++].replace(/^\s*>\s?/, ''));
@@ -103,7 +138,7 @@ export function Markdown({ text, titles = new Map() }: { text: string; titles?: 
     }
     if (!row.trim()) { i++; continue; }
     const para: string[] = [];
-    while (i < rows.length && rows[i].trim() && !/^\s*(```|#{1,4}\s|>|(-{3,}|\*{3,})\s*$)/.test(rows[i]) && !LIST.test(rows[i])) para.push(rows[i++]);
+    while (i < rows.length && rows[i].trim() && !/^\s*(```|#{1,4}\s|>|(-{3,}|\*{3,})\s*$)/.test(rows[i]) && !LIST.test(rows[i]) && !isTable(rows, i)) para.push(rows[i++]);
     if (para.length === 0) para.push(rows[i++]); // e.g. "## " with no heading text: show it as written
     blocks.push(<p key={key}>{lines(para, titles, key)}</p>);
   }
