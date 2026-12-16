@@ -62,10 +62,11 @@ export async function searchEverything(q: string, viewer: Viewer): Promise<{ ter
       where p.name ilike ${like} or p.url ilike ${like} or p.repo_url ilike ${like} or p.hosting ilike ${like}
       order by (p.status = 'archived'), lower(c.name), lower(p.name) limit ${take}`,
     sql<{ id: number; number: string; status: string; client_name: string; item: string | null }[]>`
-      select i.id, i.number, i.status, c.name as client_name,
+      select i.id, i.number, i.status, coalesce(c.name, i.bill_name) as client_name,
         (select it.description from invoice_items it where it.invoice_id = i.id and it.description ilike ${like} limit 1) as item
-      from invoices i join clients c on c.id = i.client_id
+      from invoices i left join clients c on c.id = i.client_id
       where i.number ilike ${like} or (${num} > 0 and regexp_replace(i.number, '[^0-9]', '', 'g') = ${String(num)})
+         or i.bill_name ilike ${like} or i.bill_email ilike ${like}
          or exists (select 1 from invoice_items it where it.invoice_id = i.id and it.description ilike ${like})
       order by i.issued_on desc, i.id desc limit ${take}`,
     sql<{ id: number; name: string; kind: string; provider: string | null; client_name: string | null; stopped: boolean }[]>`

@@ -1223,3 +1223,9 @@ html.is-navigating main { opacity: 0.55; transition: opacity 0.2s 0.15s; }
 .doc-editor__problem { margin: 8px 10px 0; }
 .doc-editor__status { padding: 6px 12px; border-top: 1px solid var(--border); text-align: right; }
 .md-table td:empty::before, .md-table th:empty::before { content: '\a0'; }
+
+/* One-off customer fields on the invoice form: shown only while "Someone not in Hub" is picked. Browsers without
+   :has() simply always show them. */
+.oneoff-fields { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px 4px; margin: 0; min-width: 0; }
+.oneoff-fields legend { font-weight: 650; padding: 0 6px; }
+.invoice-form:has(#clientId option[value='oneoff']:not(:checked)) .oneoff-fields { display: none; }

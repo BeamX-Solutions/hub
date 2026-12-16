@@ -21,7 +21,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   return (
     <>
       <PageHead title={inv.number} crumbs={<Link href="/team/invoices">Invoices</Link>}
-        sub={<><Link href={`/team/clients/${inv.client_id}`}>{inv.client_name}</Link>{inv.sent_at ? ` · sent ${fmtDateTime(inv.sent_at)}` : ' · draft, not sent'}{inv.plan_id && <> · from the <Link href={`/team/invoices/plans/${inv.plan_id}`}>{inv.plan_name}</Link> plan</>}</>}>
+        sub={<>{inv.client_id != null ? <Link href={`/team/clients/${inv.client_id}`}>{inv.client_name}</Link> : <>{inv.client_name} (one-off, not in Hub)</>}{inv.sent_at ? ` · sent ${fmtDateTime(inv.sent_at)}` : ' · draft, not sent'}{inv.plan_id && <> · from the <Link href={`/team/invoices/plans/${inv.plan_id}`}>{inv.plan_name}</Link> plan</>}</>}>
         <a href={`/team/invoices/${inv.id}/pdf`} className="btn btn--ghost">Download PDF</a>
         {inv.status === 'draft' && <Link href={`/team/invoices/${inv.id}/edit`} className="btn btn--ghost">Edit</Link>}
       </PageHead>
@@ -32,9 +32,16 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <div className="stack">
           {inv.status === 'draft' && (
             <div className="card">
-              <div className="card__head"><h2>Send to client</h2></div>
+              <div className="card__head"><h2>{inv.client_id != null ? 'Send to client' : 'Send'}</h2></div>
               <div className="card__body stack">
-                <p className="small muted" style={{ margin: 0 }}>Emails {inv.client_name}&rsquo;s portal users (and their contact email), and shows the invoice in their portal. A sent invoice can&rsquo;t be edited.</p>
+                <p className="small muted" style={{ margin: 0 }}>
+                  {inv.client_id != null
+                    ? <>Emails {inv.client_name}&rsquo;s portal users (and their contact email), and shows the invoice in their portal.</>
+                    : inv.client_email
+                      ? <>Emails the invoice with the PDF to {inv.client_email}.</>
+                      : <>There&rsquo;s no email address on it, so this only marks it as sent: download the PDF and send it yourself, or add an email with Edit first.</>}
+                  {' '}A sent invoice can&rsquo;t be edited.
+                </p>
                 <ActionForm action={sendInvoice} reset={false}>
                   <input type="hidden" name="id" value={inv.id} />
                   <SubmitButton pending="Sending…" confirm={`Email ${inv.number} to ${inv.client_name}? It can't be edited after.`}>Send invoice</SubmitButton>

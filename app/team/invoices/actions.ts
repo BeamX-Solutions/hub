@@ -1,12 +1,13 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { requireAdmin, requireStaff } from '@/lib/auth';
 import { getClient } from '@/lib/clients';
 import { sendMail } from '@/lib/email';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import {
-  MAX_ITEMS, balance, createInvoice, deleteDraft, getInvoice, markSent, recordPayment, updateDraft, voidInvoice, type ItemInput,
+  MAX_ITEMS, balance, createInvoice, deleteDraft, getInvoice, markSent, recordPayment, updateDraft, voidInvoice, type BillTo, type ItemInput,
 } from '@/lib/invoices';
 import { emailInvoice } from '@/lib/invoice-delivery';
 import { SETTING_DEFAULTS, getSettings, saveSettings, type SettingKey } from '@/lib/settings';
@@ -18,12 +19,32 @@ const num = (v: FormDataEntryValue | null) => {
 };
 const money = (n: number) => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/**
+ * Who the invoice is for: a client chosen from the list, or, with "oneoff", a customer who isn't in Hub, typed in.
+ * Returns the bill-to, or a message about what's missing.
+ */
+async function readBillTo(form: FormData): Promise<BillTo | string> {
+  const choice = String(form.get('clientId') ?? '');
+  if (choice !== 'oneoff') {
+    const clientId = /^\d+$/.test(choice) ? Number(choice) : 0;
+    return clientId && (await getClient(clientId)) ? { clientId } : 'Choose who the invoice is for.';
+  }
+  const name = String(form.get('billName') ?? '').trim().replace(/\s+/g, ' ');
+  const email = String(form.get('billEmail') ?? '').trim().toLowerCase();
+  const address = String(form.get('billAddress') ?? '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+  if (!name) return 'Enter the name of the person or business the invoice is for.';
+  if (name.length > 160) return 'Keep the name under 160 characters.';
+  if (email && !z.email().safeParse(email).success) return 'That email address doesn’t look right.';
+  if (address.length > 500 || address.split('\n').length > 6) return 'Keep the address to 6 lines.';
+  return { clientId: null, name, email: email || null, address: address || null };
+}
+
 /** Creates an invoice, or saves changes to a draft (when the form has an id). Opens the invoice afterwards. */
 export async function saveInvoice(_prev: FormState, form: FormData): Promise<FormState> {
   const me = await requireStaff();
   const id = intOrNull(form, 'id');
-  const clientId = intOrNull(form, 'clientId');
-  if (!clientId || !(await getClient(clientId))) return fail('Choose who the invoice is for.');
+  const billTo = await readBillTo(form);
+  if (typeof billTo === 'string') return fail(billTo);
   const issuedOn = String(form.get('issuedOn') ?? ''), dueOn = String(form.get('dueOn') ?? '');
   if (!isDay(issuedOn) || !isDay(dueOn)) return fail('Pick the invoice date and the due date.');
   if (Date.parse(dueOn) < Date.parse(issuedOn)) return fail('The due date cannot be before the invoice date.');
@@ -43,7 +64,7 @@ export async function saveInvoice(_prev: FormState, form: FormData): Promise<For
 
   const text = (k: string, max: number) => String(form.get(k) ?? '').trim().slice(0, max) || null;
   const input = {
-    clientId, issuedOn, dueOn, terms: text('terms', 60) ?? 'Due on Receipt',
+    billTo, issuedOn, dueOn, terms: text('terms', 60) ?? 'Due on Receipt',
     notes: text('notes', 3000), conditions: text('conditions', 3000), items,
   };
   let saved = id;
@@ -70,6 +91,10 @@ export async function sendInvoice(_prev: FormState, form: FormData): Promise<For
   const to = await emailInvoice(inv, me);
   revalidatePath(`/team/invoices/${inv.id}`);
   revalidatePath('/team/invoices');
+  if (inv.client_id == null) {
+    return success(to.length ? `Sent. ${to[0]} will get an email from you with the PDF (you get a copy).`
+      : `Marked as sent. There's no email address on it, so download the PDF and send it to ${inv.client_name} yourself.`);
+  }
   return success(to.length ? `Sent. ${to.length === 1 ? to[0] : `${to.length} people at ${inv.client_name}`} will get an email from you with the PDF (you get a copy), and it's in their portal.`
     : `Marked as sent and added to ${inv.client_name}'s portal. Nobody there has an email on file, so share the PDF yourself.`);
 }

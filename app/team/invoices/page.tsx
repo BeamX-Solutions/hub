@@ -63,7 +63,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   return (
                     <tr key={i.id}>
                       <td><Link href={`/team/invoices/${i.id}`} className="item-title">{i.number}</Link></td>
-                      <td>{i.client_name}</td>
+                      <td>{i.client_name}{i.client_id == null && <> <span className="badge badge--grey">One-off</span></>}</td>
                       <td className="small nowrap">{fmtDayYear(i.issued_on)}</td>
                       <td className="small nowrap">{fmtDayYear(i.due_on)}</td>
                       <td><span className={`badge badge--${statusTone[st]}`}>{statusLabel[st]}</span></td>

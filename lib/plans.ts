@@ -142,7 +142,7 @@ export async function createDueInvoices(onlyId?: number): Promise<{ created: str
     if (!items.length) continue;
     const period = periodLabel(issue, plan.frequency);
     const { id, number } = await createInvoice({
-      clientId: plan.client_id, issuedOn: issue, dueOn: plusDays(issue, plan.due_days), terms: termsFor(plan.due_days),
+      billTo: { clientId: plan.client_id }, issuedOn: issue, dueOn: plusDays(issue, plan.due_days), terms: termsFor(plan.due_days),
       notes: plan.notes ?? (settings.invoice_notes || null), conditions: settings.invoice_conditions || null,
       items: items.map((it) => ({ description: it.description.replaceAll('{period}', period), qty: Number(it.qty), rate: Number(it.rate) })),
     }, null);

@@ -30,7 +30,10 @@ export function InvoiceView({ inv, items, payments, s }: { inv: Invoice; items: 
           <dt>Terms :</dt><dd>{inv.terms}</dd>
           <dt>Due Date :</dt><dd>{fmtDayYear(inv.due_on)}</dd>
         </dl>
-        <div><div className="invoice__label">Bill To</div><strong>{inv.client_name}</strong></div>
+        <div>
+          <div className="invoice__label">Bill To</div><strong>{inv.client_name}</strong>
+          {inv.bill_address?.split('\n').map((l, i) => <div key={i} className="small">{l}</div>)}
+        </div>
       </section>
 
       <div className="table-wrap">

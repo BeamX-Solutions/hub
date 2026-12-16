@@ -4,6 +4,8 @@ import { claimInvoiceNumber } from './settings';
 
 // Invoices: fixed-price line items, numbered INV-117 onwards. Not server actions: callers check the session first.
 // Clients only ever see sent or paid invoices of their own company (getInvoiceForClient / listInvoices({ clientView })).
+// An invoice is for a client in Hub, or one-off: no client, with the name, email and address on the invoice itself
+// (bill_name / bill_email / bill_address). client_name and client_email hold whichever applies.
 
 /** Line items per invoice (the form shows this many rows). */
 export const MAX_ITEMS = 12;
@@ -15,9 +17,12 @@ export type DisplayStatus = InvoiceStatus | 'overdue' | 'part_paid';
 export type Invoice = {
   id: number;
   number: string;
-  client_id: number;
+  /** null for a one-off invoice (someone who isn't a client in Hub). */
+  client_id: number | null;
   client_name: string;
   client_email: string | null;
+  /** One-off invoices only: their postal address, printed under the name. */
+  bill_address: string | null;
   status: InvoiceStatus;
   issued_on: Date;
   due_on: Date;
@@ -53,9 +58,10 @@ export const statusTone: Record<DisplayStatus, string> = {
 
 const today = (sql: ReturnType<typeof db>) => sql`(now() at time zone 'Africa/Lagos')::date`;
 const select = (sql: ReturnType<typeof db>) => sql`
-  select i.*, c.name as client_name, c.contact_email as client_email, pl.name as plan_name,
-         (i.status = 'sent' and i.due_on < ${today(sql)} and i.total > i.amount_paid) as overdue
-  from invoices i join clients c on c.id = i.client_id left join invoice_plans pl on pl.id = i.plan_id`;
+  select i.*, coalesce(c.name, i.bill_name) as client_name,
+         case when i.client_id is null then i.bill_email else c.contact_email end as client_email,
+         pl.name as plan_name, (i.status = 'sent' and i.due_on < ${today(sql)} and i.total > i.amount_paid) as overdue
+  from invoices i left join clients c on c.id = i.client_id left join invoice_plans pl on pl.id = i.plan_id`;
 
 export async function listInvoices(f: { clientId?: number | null; status?: InvoiceStatus | 'unpaid' | null; clientView?: boolean } = {}): Promise<Invoice[]> {
   const sql = db();
@@ -63,7 +69,7 @@ export async function listInvoices(f: { clientId?: number | null; status?: Invoi
     where true
       ${f.clientId ? sql`and i.client_id = ${f.clientId}` : sql``}
       ${f.status === 'unpaid' ? sql`and i.status = 'sent'` : f.status ? sql`and i.status = ${f.status}` : sql``}
-      ${f.clientView ? sql`and i.status in ('sent', 'paid')` : sql``}
+      ${f.clientView ? sql`and i.client_id = ${f.clientId ?? -1} and i.status in ('sent', 'paid')` : sql``}
     order by i.issued_on desc, i.id desc limit 500`;
 }
 
@@ -103,9 +109,15 @@ export async function outstanding(): Promise<{ count: number; owed: number; over
 }
 
 export type ItemInput = { description: string; qty: number; rate: number };
+/** Who an invoice is for: a client in Hub, or a one-off customer typed on the invoice. */
+export type BillTo = { clientId: number } | { clientId: null; name: string; email: string | null; address: string | null };
 export type InvoiceInput = {
-  clientId: number; issuedOn: string; dueOn: string; terms: string; notes: string | null; conditions: string | null; items: ItemInput[];
+  billTo: BillTo; issuedOn: string; dueOn: string; terms: string; notes: string | null; conditions: string | null; items: ItemInput[];
 };
+
+const billColumns = (b: BillTo) => b.clientId != null
+  ? { client_id: b.clientId, bill_name: null, bill_email: null, bill_address: null }
+  : { client_id: null, bill_name: b.name, bill_email: b.email, bill_address: b.address };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const totals = (items: ItemInput[]) => {
@@ -127,9 +139,11 @@ export async function createInvoice(inv: InvoiceInput, userId: number | null): P
   const sql = db();
   const number = await claimInvoiceNumber();
   const { lines, subtotal, total } = totals(inv.items);
+  const b = billColumns(inv.billTo);
   const [row] = await sql`
-    insert into invoices (number, client_id, issued_on, due_on, terms, notes, conditions, subtotal, total, created_by)
-    values (${number}, ${inv.clientId}, ${inv.issuedOn}, ${inv.dueOn}, ${inv.terms}, ${inv.notes}, ${inv.conditions}, ${subtotal}, ${total}, ${userId})
+    insert into invoices (number, client_id, bill_name, bill_email, bill_address, issued_on, due_on, terms, notes, conditions, subtotal, total, created_by)
+    values (${number}, ${b.client_id}, ${b.bill_name}, ${b.bill_email}, ${b.bill_address}, ${inv.issuedOn}, ${inv.dueOn}, ${inv.terms},
+            ${inv.notes}, ${inv.conditions}, ${subtotal}, ${total}, ${userId})
     returning id`;
   await writeItems(sql, row.id, lines);
   return { id: row.id, number };
@@ -139,8 +153,9 @@ export async function createInvoice(inv: InvoiceInput, userId: number | null): P
 export async function updateDraft(id: number, inv: InvoiceInput): Promise<boolean> {
   const sql = db();
   const { lines, subtotal, total } = totals(inv.items);
+  const b = billColumns(inv.billTo);
   const rows = await sql`
-    update invoices set client_id = ${inv.clientId}, issued_on = ${inv.issuedOn}, due_on = ${inv.dueOn}, terms = ${inv.terms},
+    update invoices set client_id = ${b.client_id}, bill_name = ${b.bill_name}, bill_email = ${b.bill_email}, bill_address = ${b.bill_address}, issued_on = ${inv.issuedOn}, due_on = ${inv.dueOn}, terms = ${inv.terms},
       notes = ${inv.notes}, conditions = ${inv.conditions}, subtotal = ${subtotal}, total = ${total}, updated_at = now()
     where id = ${id} and status = 'draft' returning id`;
   if (!rows.length) return false;

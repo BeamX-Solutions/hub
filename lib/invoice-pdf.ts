@@ -91,7 +91,10 @@ export async function invoicePdf(inv: Invoice, items: InvoiceItem[], payments: P
   rowsLeft.forEach(([k, v], i) => { text(k, M, y - i * 18, { color: NAVY }); text(v, M + 125, y - i * 18); });
   text('Bill To', W / 2 + 20, y - 14, { color: NAVY });
   text(inv.client_name, W / 2 + 20, y - 30, { font: bold, size: 10.5 });
-  y -= 70;
+  // A one-off customer's address, under their name (up to 6 lines, as the form allows).
+  const address = (inv.bill_address ?? '').split('\n').filter(Boolean).slice(0, 6).flatMap((l) => wrap(l, 9.5, regular, W / 2 - 20 - M)).slice(0, 8);
+  address.forEach((l, i) => text(l, W / 2 + 20, y - 44 - i * 13, { size: 9.5 }));
+  y -= Math.max(70, 54 + address.length * 13);
 
   // ---- Items table
   const cols = { n: M + 10, desc: M + 34, qty: W - M - 170, rate: W - M - 90, amount: W - M - 8 };

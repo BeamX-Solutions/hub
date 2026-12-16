@@ -3,7 +3,10 @@ import { MAX_ITEMS, type Invoice, type InvoiceItem } from '@/lib/invoices';
 import type { Settings } from '@/lib/settings';
 import { saveInvoice } from './actions';
 
-/** Create an invoice, or edit a draft. Rows left empty are ignored; up to MAX_ITEMS lines. */
+/**
+ * Create an invoice, or edit a draft. Rows left empty are ignored; up to MAX_ITEMS lines. "Bill to" is a client, or
+ * "Someone not in Hub" with the name, email and address typed below (shown only when that is picked, by CSS).
+ */
 export function InvoiceForm({ inv, items = [], clients, s, today, defaultClientId }: {
   inv?: Invoice; items?: InvoiceItem[]; clients: { id: number; name: string }[]; s: Settings; today: string; defaultClientId?: number | null;
 }) {
@@ -20,14 +23,15 @@ export function InvoiceForm({ inv, items = [], clients, s, today, defaultClientI
     );
   };
   return (
-    <ActionForm action={saveInvoice} reset={false}>
+    <ActionForm action={saveInvoice} reset={false} className="form invoice-form">
       {inv && <input type="hidden" name="id" value={inv.id} />}
       <div className="fields2">
         <div className="field">
           <label htmlFor="clientId">Bill to</label>
-          <select id="clientId" name="clientId" required defaultValue={inv?.client_id ?? defaultClientId ?? ''}>
+          <select id="clientId" name="clientId" required defaultValue={inv ? (inv.client_id ?? 'oneoff') : (defaultClientId ?? '')}>
             <option value="" disabled>Choose a client…</option>
             {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            <option value="oneoff">Someone not in Hub (one-off)…</option>
           </select>
         </div>
         <div className="field">
@@ -36,6 +40,25 @@ export function InvoiceForm({ inv, items = [], clients, s, today, defaultClientI
           <datalist id="terms-list"><option value="Due on Receipt" /><option value="Net 7" /><option value="Net 14" /><option value="Net 30" /></datalist>
         </div>
       </div>
+      <fieldset className="oneoff-fields">
+        <legend>One-off customer</legend>
+        <p className="hint" style={{ marginTop: 0 }}>For someone you invoice once. They aren&rsquo;t added to Clients and get no portal login: the invoice is emailed to them with the PDF.</p>
+        <div className="fields2">
+          <div className="field">
+            <label htmlFor="billName">Name</label>
+            <input id="billName" name="billName" maxLength={160} defaultValue={inv?.client_id == null ? (inv?.client_name ?? '') : ''} placeholder="Person or business" />
+          </div>
+          <div className="field">
+            <label htmlFor="billEmail">Email</label>
+            <input id="billEmail" name="billEmail" type="email" maxLength={200} defaultValue={inv?.client_id == null ? (inv?.client_email ?? '') : ''} placeholder="Where to send it (optional)" />
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="billAddress">Address (optional)</label>
+          <textarea id="billAddress" name="billAddress" rows={3} maxLength={500} defaultValue={inv?.bill_address ?? ''} placeholder="Printed under their name on the invoice" />
+        </div>
+      </fieldset>
+
       <div className="fields2">
         <div className="field">
           <label htmlFor="issuedOn">Invoice date</label>

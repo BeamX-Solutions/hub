@@ -810,3 +810,16 @@ create table if not exists doc_images (
   created_at    timestamptz not null default now()
 );
 alter table doc_images enable row level security;
+
+-- ---- One-off invoices ----
+-- An invoice for someone who isn't a client in Hub: no client_id, and the name (required), email and postal address
+-- are typed on the invoice itself. Clients never see these (the portal only shows its own client's invoices).
+alter table invoices alter column client_id drop not null;
+alter table invoices add column if not exists bill_name    text;
+alter table invoices add column if not exists bill_email   text;
+alter table invoices add column if not exists bill_address text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'invoices_bill_to') then
+    alter table invoices add constraint invoices_bill_to check (client_id is not null or nullif(trim(bill_name), '') is not null);
+  end if;
+end $$;
