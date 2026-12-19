@@ -107,6 +107,7 @@ const site = http.createServer(async (req, res) => {
 const cronSecret = randomBytes(24).toString('base64url');
 const webhookSecret = `whsec_${randomBytes(24).toString('base64')}`;
 const inboundDomain = 'reply.hub.example.test';
+const lensSecret = randomBytes(32).toString('base64url');
 const env = {
   ...process.env,
   NODE_ENV: 'production',
@@ -119,6 +120,7 @@ const env = {
   RESEND_RECEIVING_KEY: 'e2e-receiving-key', RESEND_API_BASE: `http://127.0.0.1:${SITE_PORT}/resend`,
   ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   CRON_SECRET: cronSecret,
+  LENS_SHARED_SECRET: lensSecret,
   RESEND_API_KEY: '', TEAM_ALERT_EMAILS: '',
   // Test admins are @example.test, so their emails come from their own address; client users are tested elsewhere.
   EMAIL_FROM: 'Hub <hub@example.test>',
@@ -157,7 +159,7 @@ for (const f of files) {
   const out = await new Promise((resolve) => {
     const p = spawn(process.execPath, [path.join(dir, f), base, admin.token, cronSecret, admin.email],
       { cwd: root, env: { ...process.env, E2E_FAKE_SITE: `http://127.0.0.1:${SITE_PORT}`, E2E_DATABASE_URL: env.DATABASE_URL,
-        E2E_SESSION_SECRET: env.SESSION_SECRET, E2E_WEBHOOK_SECRET: webhookSecret, E2E_INBOUND_DOMAIN: inboundDomain }, stdio: ['ignore', 'pipe', 'pipe'] });
+        E2E_SESSION_SECRET: env.SESSION_SECRET, E2E_WEBHOOK_SECRET: webhookSecret, E2E_INBOUND_DOMAIN: inboundDomain, E2E_LENS_SECRET: lensSecret }, stdio: ['ignore', 'pipe', 'pipe'] });
     let text = '';
     p.stdout.on('data', (d) => { text += d; });
     p.stderr.on('data', (d) => { text += d; });

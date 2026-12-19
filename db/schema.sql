@@ -823,3 +823,9 @@ do $$ begin
     alter table invoices add constraint invoices_bill_to check (client_id is not null or nullif(trim(bill_name), '') is not null);
   end if;
 end $$;
+
+-- ---- Clients sent from BeamX Lens ----
+-- Lens (the AI adviser app) sends won leads to /api/lens/clients. lens_user_id is the Lens account id, so a
+-- second send links to the same client instead of making another. Null for clients added in Hub.
+alter table clients add column if not exists lens_user_id text;
+create unique index if not exists clients_lens_user on clients (lens_user_id) where lens_user_id is not null;
