@@ -151,7 +151,7 @@ export default async function TeamDashboard() {
                   <li key={m.id} className="row row--between">
                     <div className="grow">
                       <Link href={`/team/projects/${m.project_id}#milestone-${m.id}`} className="item-title">{m.name}</Link>
-                      <div className="meta"><span>{m.client_name} · {m.project_name}</span><span>{m.tasks_done} of {m.tasks_total} tasks done</span></div>
+                      <div className="meta"><span>{m.client_name ?? 'BeamX'} · {m.project_name}</span><span>{m.tasks_done} of {m.tasks_total} tasks done</span></div>
                     </div>
                     <DueDate due={m.due_on} />
                   </li>

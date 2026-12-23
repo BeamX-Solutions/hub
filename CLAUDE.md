@@ -73,5 +73,7 @@ How to run and deploy: see README.md.
 
 - **One-off invoices (2026-12-16):** "Bill to" can be "Someone not in Hub (one-off)": `invoices.client_id` is null and `bill_name` (required, check constraint `invoices_bill_to`), `bill_email` and `bill_address` hold them (fields shown by CSS `:has()` only when chosen). `lib/invoices.ts` left-joins clients, so `client_name` / `client_email` hold whichever applies. Sending emails the PDF to `bill_email` with no portal link, or only marks it sent when there's no email. They count in Outstanding/Overdue, the list (marked One-off) and search, but never in client portals or monthly client reports (those are per client; agreed with the user). `listInvoices({ clientView })` returns nothing without a clientId.
 
+- **Projects page and BeamX's own projects (2026-12-23):** `/team/projects` in the sidebar lists every project (`listAllProjects()` in `lib/clients.ts`: plan progress, next milestone, open tasks; archived ones folded away). Only admins add projects (`createProjectAction` uses `requireAdmin()`; `/team/projects/new` and the client page's form are admin-only, both `app/team/projects/NewProjectForm.tsx`); any staff member can still edit them. `projects.client_id` may be null = one of BeamX's own: its tasks are internal, its milestones never reach a portal or a client email (`markMilestone()`), the project page hides "Show to the client", and pickers, search, the dashboard and report suggestions label it "BeamX".
+
 ## Naming
 - Don't use the name "Beacon": it is an existing BeamX tool being integrated with BeamX GDI.

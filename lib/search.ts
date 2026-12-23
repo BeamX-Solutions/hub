@@ -56,11 +56,11 @@ export async function searchEverything(q: string, viewer: Viewer): Promise<{ ter
       from users u left join clients c on c.id = u.client_id
       where u.name ilike ${like} or u.email ilike ${like}
       order by u.active desc, lower(u.name) limit ${take}`,
-    sql<{ id: number; name: string; url: string | null; client_id: number; client_name: string; hosting: string | null }[]>`
+    sql<{ id: number; name: string; url: string | null; client_id: number | null; client_name: string | null; hosting: string | null }[]>`
       select p.id, p.name, p.url, p.client_id, c.name as client_name, p.hosting
-      from projects p join clients c on c.id = p.client_id
+      from projects p left join clients c on c.id = p.client_id
       where p.name ilike ${like} or p.url ilike ${like} or p.repo_url ilike ${like} or p.hosting ilike ${like}
-      order by (p.status = 'archived'), lower(c.name), lower(p.name) limit ${take}`,
+      order by (p.status = 'archived'), lower(c.name) nulls first, lower(p.name) limit ${take}`,
     sql<{ id: number; number: string; status: string; client_name: string; item: string | null }[]>`
       select i.id, i.number, i.status, coalesce(c.name, i.bill_name) as client_name,
         (select it.description from invoice_items it where it.invoice_id = i.id and it.description ilike ${like} limit 1) as item
@@ -106,7 +106,7 @@ export async function searchEverything(q: string, viewer: Viewer): Promise<{ ter
       meta: [u.email, u.client_name ?? 'BeamX team', u.active ? null : 'paused'].filter((x): x is string => !!x),
     }))),
     group('projects', 'Projects', projects.map((p) => ({
-      href: `/team/projects/${p.id}`, title: p.name, meta: [p.client_name, p.url, p.hosting].filter((x): x is string => !!x),
+      href: `/team/projects/${p.id}`, title: p.name, meta: [p.client_name ?? 'BeamX (our own)', p.url, p.hosting].filter((x): x is string => !!x),
     }))),
     group('invoices', 'Invoices', invoices.map((i) => ({
       href: `/team/invoices/${i.id}`, title: i.number, meta: [i.client_name, i.status], snippet: i.item,

@@ -6,13 +6,13 @@ import { usePathname } from 'next/navigation';
 // rather than to the browser's previous page, which after saving a form would be the form again.
 
 const LISTS: Record<string, string> = {
-  requests: 'Requests', tasks: 'Tasks', recurring: 'Recurring tasks', calendar: 'Calendar', time: 'Time',
+  requests: 'Requests', tasks: 'Tasks', recurring: 'Recurring tasks', projects: 'Projects', templates: 'Plan templates', calendar: 'Calendar', time: 'Time',
   clients: 'Clients', reports: 'Reports', invoices: 'Invoices', renewals: 'Renewals', uptime: 'Uptime',
   vault: 'Vault', wiki: 'Wiki', weekly: 'Weekly reports', settings: 'Admin', people: 'People', errors: 'Errors',
   search: 'Search', activity: 'Work log', status: 'Status', team: 'Your team',
 };
 const ITEMS: Record<string, string> = {
-  clients: 'the client', requests: 'the request', tasks: 'the task', invoices: 'the invoice', wiki: 'the page',
+  clients: 'the client', projects: 'the project', requests: 'the request', tasks: 'the task', invoices: 'the invoice', wiki: 'the page',
   weekly: 'the report', uptime: 'the site', vault: 'the entry', renewals: 'the renewal', recurring: 'the schedule',
 };
 

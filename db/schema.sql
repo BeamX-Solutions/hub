@@ -829,3 +829,8 @@ end $$;
 -- second send links to the same client instead of making another. Null for clients added in Hub.
 alter table clients add column if not exists lens_user_id text;
 create unique index if not exists clients_lens_user on clients (lens_user_id) where lens_user_id is not null;
+
+-- ---- BeamX's own projects ----
+-- A project with no client is one of BeamX's own (the website, Hub itself). Its tasks are internal, its milestones
+-- are never shown in a portal, and its activity is team-only. Only admins add projects (app/team/clients/actions.ts).
+alter table projects alter column client_id drop not null;

@@ -6,7 +6,7 @@ import { saveCredential } from './actions';
 export function CredentialForm({ credential, clients, projects, defaultClientId }: {
   credential?: Credential;
   clients: { id: number; name: string }[];
-  projects: { id: number; client_id: number; name: string }[];
+  projects: { id: number; client_id: number | null; name: string }[];
   defaultClientId?: number | null;
 }) {
   const c = credential;
@@ -26,6 +26,9 @@ export function CredentialForm({ credential, clients, projects, defaultClientId 
           <label htmlFor="projectId">Project</label>
           <select id="projectId" name="projectId" defaultValue={c?.project_id ?? ''}>
             <option value="">No specific project</option>
+            {projects.some((p) => p.client_id === null) && (
+              <optgroup label="BeamX (our own)">{projects.filter((p) => p.client_id === null).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+            )}
             {clients.map((cl) => {
               const own = projects.filter((p) => p.client_id === cl.id);
               return own.length ? (

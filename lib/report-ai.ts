@@ -82,7 +82,7 @@ export async function suggestFromReport(report: WeeklyReport): Promise<{ items: 
   const sql = db();
   const [clients, projects, staff, tasks, milestones, workload] = await Promise.all([
     sql<{ id: number; name: string }[]>`select id, name from clients where status <> 'archived' order by lower(name)`,
-    sql<{ id: number; client_id: number; name: string }[]>`select id, client_id, name from projects where status = 'active' order by lower(name)`,
+    sql<{ id: number; client_id: number | null; name: string }[]>`select id, client_id, name from projects where status = 'active' order by lower(name)`,
     sql<{ id: number; name: string; role: string }[]>`select id, name, role from users where kind = 'staff' and active order by lower(name)`,
     sql<{ id: number; title: string; status: string; client_id: number | null; assignee_id: number | null; due_on: Date | null; milestone_id: number | null }[]>`
       select id, title, status, client_id, assignee_id, due_on, milestone_id from tasks where status <> 'done' order by id limit 300`,
@@ -110,6 +110,7 @@ export async function suggestFromReport(report: WeeklyReport): Promise<{ items: 
       const ps = projects.filter((p) => p.client_id === c.id).map((p) => `${p.id}: ${p.name}`);
       return `${c.id}: ${c.name}${ps.length ? ` (projects: ${ps.join('; ')})` : ''}`;
     }),
+    `BeamX's own projects (internal, client_id null): ${projects.filter((p) => p.client_id === null).map((p) => `${p.id}: ${p.name}`).join('; ') || '(none)'}`,
     '',
     'Unfinished milestones, in plan order (milestone id: project | name | tasks done/total | target date | who has its tasks):',
     ...(milestones.length ? milestones.map((m) => [

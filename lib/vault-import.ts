@@ -80,7 +80,7 @@ export async function planImport(bytes: Buffer, fileName: string): Promise<Impor
   const sql = db();
   const [clients, projects, existing] = await Promise.all([
     sql<{ id: number; name: string }[]>`select id, name from clients`,
-    sql<{ id: number; client_id: number; name: string; url: string | null }[]>`select id, client_id, name, url from projects`,
+    sql<{ id: number; client_id: number | null; name: string; url: string | null }[]>`select id, client_id, name, url from projects`,
     sql<{ label: string; client_id: number | null; username: string | null }[]>`select label, client_id, username from credentials`,
   ]);
   const seen = new Set(existing.map((c) => key(c.label, c.client_id, c.username)));

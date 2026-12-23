@@ -125,8 +125,8 @@ export async function setAccess(id: number, everyone: boolean, userIds: number[]
   if (row) await logEvent(id, byUserId, 'access_changed', row.label);
 }
 
-/** Every client's projects, for the client/project pickers. */
-export async function projectOptions(): Promise<{ id: number; client_id: number; name: string }[]> {
+/** Active projects, for the client/project pickers; client_id is null for BeamX's own. */
+export async function projectOptions(): Promise<{ id: number; client_id: number | null; name: string }[]> {
   return db()`select id, client_id, name from projects where status = 'active' order by lower(name)`;
 }
 

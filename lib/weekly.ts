@@ -133,7 +133,8 @@ export async function draftFromHub(userId: number, weekOf: string): Promise<stri
   const groups = new Map<string, string[]>();
   for (const a of done) {
     // Grouped by client, and by project where the task had one ("Acme Bakery · Website"), so the plan can be matched.
-    const g = a.client_name ? (a.project_name ? `${a.client_name} · ${a.project_name}` : a.client_name) : 'BeamX (internal)';
+    const who = a.client_name ?? 'BeamX (internal)';
+    const g = a.project_name ? `${who} · ${a.project_name}` : who;
     const text = a.kind === 'task_done' ? a.summary.replace(/^Completed:\s*/, '') : a.summary;
     groups.set(g, [...(groups.get(g) ?? []), `- ${text}${a.detail ? `. ${a.detail}` : ''}`]);
   }

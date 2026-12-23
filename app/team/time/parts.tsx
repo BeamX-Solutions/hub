@@ -5,7 +5,7 @@ import { TimerClock } from './TimerClock';
 
 export type Options = {
   clients: { id: number; name: string }[];
-  projects: { id: number; client_id: number; name: string }[];
+  projects: { id: number; client_id: number | null; name: string }[];
   tasks: { id: number; title: string; client_id: number | null; client_name: string | null }[];
 };
 
@@ -25,6 +25,9 @@ function LinkFields({ o, entry, defaults }: { o: Options; entry?: TimeEntry; def
         <label htmlFor="t-project">Project</label>
         <select id="t-project" name="projectId" defaultValue={entry?.project_id ?? ''}>
           <option value="">—</option>
+          {o.projects.some((p) => p.client_id === null) && (
+            <optgroup label="Internal (BeamX)">{o.projects.filter((p) => p.client_id === null).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+          )}
           {o.clients.map((c) => {
             const own = o.projects.filter((p) => p.client_id === c.id);
             return own.length ? <optgroup key={c.id} label={c.name}>{own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup> : null;

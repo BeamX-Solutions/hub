@@ -17,7 +17,8 @@ import {
 
 const stateTone: Record<MilestoneState, string> = { done: 'green', in_progress: 'amber', not_started: 'grey' };
 
-function MilestoneFields({ m }: { m?: Milestone }) {
+/** forClient: false on BeamX's own projects, which no client sees. */
+function MilestoneFields({ m, forClient }: { m?: Milestone; forClient: boolean }) {
   const id = (k: string) => `${k}-${m?.id ?? 'new'}`;
   return (
     <>
@@ -36,10 +37,15 @@ function MilestoneFields({ m }: { m?: Milestone }) {
         <textarea id={id('m-desc')} name="description" rows={2} maxLength={1000} defaultValue={m?.description}
           placeholder="e.g. Homepage and product page designs, signed off by the client" />
       </div>
-      <label className="check small">
-        <input type="checkbox" name="showToClient" defaultChecked={m?.show_to_client ?? true} />
-        Show to the client (name, description and dates in their portal; never the tasks)
-      </label>
+      {forClient ? (
+        <label className="check small">
+          <input type="checkbox" name="showToClient" defaultChecked={m?.show_to_client ?? true} />
+          Show to the client (name, description and dates in their portal; never the tasks)
+        </label>
+      ) : (
+        // Kept as it is, so a template saved from this plan behaves normally on a client's project.
+        (m?.show_to_client ?? true) && <input type="hidden" name="showToClient" value="on" />
+      )}
     </>
   );
 }
@@ -64,8 +70,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const id = Number((await params).id);
   const project = Number.isInteger(id) ? await getProject(id) : null;
   if (!project) notFound();
-  const [client, milestones, tasks, templates] = await Promise.all([getClient(project.client_id), listMilestones(id), tasksForProject(id), listTemplates()]);
-  if (!client) notFound();
+  const [client, milestones, tasks, templates] = await Promise.all([
+    project.client_id ? getClient(project.client_id) : null, listMilestones(id), tasksForProject(id), listTemplates(),
+  ]);
+  if (project.client_id && !client) notFound();
 
   const loose = tasks.filter((t) => !t.milestone_id);
   const milestonesDone = milestones.filter((m) => m.completed_at).length;
@@ -81,7 +89,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     <>
       <PageHead
         title={project.name}
-        crumbs={<><Link href="/team/clients">Clients</Link> / <Link href={`/team/clients/${client.id}`}>{client.name}</Link></>}
+        crumbs={<><Link href="/team/projects">Projects</Link> / {client ? <Link href={`/team/clients/${client.id}`}>{client.name}</Link> : 'BeamX (our own)'}</>}
         sub={details.length ? <span className="dot-list">{details}</span> : 'Project'}
       >
         {project.status === 'archived' && <span className="badge">Archived</span>}
@@ -113,7 +121,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                           <div className="row">
                             <strong>{m.name}</strong>
                             <span className={`badge badge--${stateTone[state]}`}>{milestoneStateLabel[state]}</span>
-                            {!m.show_to_client && <span className="badge badge--plain" title="Not shown in the client's portal">Team only</span>}
+                            {client && !m.show_to_client && <span className="badge badge--plain" title="Not shown in the client's portal">Team only</span>}
                             {m.due_on && <DueDate due={m.due_on} done={state === 'done'} />}
                           </div>
                           {m.description && <p className="small muted pre" style={{ marginTop: 4 }}>{m.description}</p>}
@@ -136,7 +144,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                           <input type="hidden" name="id" value={m.id} />
                           <input type="hidden" name="done" value={m.completed_at ? '0' : '1'} />
                           <SubmitButton className={`btn btn--sm${readyToClose(m) ? '' : ' btn--ghost'}`} pending="Saving…">{m.completed_at ? 'Reopen' : 'Mark done'}</SubmitButton>
-                          {!m.completed_at && m.show_to_client && (
+                          {client && !m.completed_at && m.show_to_client && (
                             <label className="check small"><input type="checkbox" name="notify" /> Email {client.name}</label>
                           )}
                         </ActionForm>
@@ -149,7 +157,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                           <summary className="small"><span className="btn btn--link">Edit</span></summary>
                           <ActionForm action={updateMilestoneAction} reset={false}>
                             <input type="hidden" name="id" value={m.id} />
-                            <MilestoneFields m={m} />
+                            <MilestoneFields m={m} forClient={!!client} />
                             <div><SubmitButton className="btn btn--sm" pending="Saving…">Save milestone</SubmitButton></div>
                           </ActionForm>
                           <ActionForm action={deleteMilestoneAction} reset={false}>
@@ -168,7 +176,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <summary><span className="btn btn--ghost btn--sm">Add a milestone</span></summary>
                 <ActionForm action={createMilestoneAction}>
                   <input type="hidden" name="projectId" value={project.id} />
-                  <MilestoneFields />
+                  <MilestoneFields forClient={!!client} />
                   <div><SubmitButton className="btn btn--sm" pending="Adding…">Add milestone</SubmitButton></div>
                 </ActionForm>
               </details>

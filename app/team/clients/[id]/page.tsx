@@ -29,7 +29,8 @@ import { clientMinutes, fmtDuration } from '@/lib/time';
 import { countCredentials } from '@/lib/vault';
 import { ExpiryBadge } from '../../renewals/parts';
 import { inviteUser } from '../../people/actions';
-import { createProjectAction, logWork, setClientPublicStatus, updateProjectAction, viewAsClient } from '../actions';
+import { logWork, setClientPublicStatus, updateProjectAction, viewAsClient } from '../actions';
+import { NewProjectForm } from '../../projects/NewProjectForm';
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const me = await staffPage();
@@ -130,31 +131,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 ))}
               </ul>
             )}
-            <div className="card__body" style={projects.length ? { borderTop: '1px solid var(--border)' } : undefined}>
-              <details className="disclosure" open={projects.length === 0}>
-                <summary><span className="btn btn--ghost btn--sm">Add a project</span></summary>
-                <ActionForm action={createProjectAction}>
-                  <input type="hidden" name="clientId" value={client.id} />
-                  <ProjectFields />
-                  {templates.length > 0 && (
-                    <div className="fields2">
-                      <div className="field">
-                        <label htmlFor="new-tpl">Plan</label>
-                        <select id="new-tpl" name="templateId" defaultValue="">
-                          <option value="">No plan yet</option>
-                          {templates.map((t) => <option key={t.id} value={t.id}>Start from “{t.name}”</option>)}
-                        </select>
-                      </div>
-                      <div className="field">
-                        <label htmlFor="new-tpl-start">Start date</label>
-                        <input id="new-tpl-start" name="startOn" type="date" defaultValue={todayISO()} />
-                      </div>
-                    </div>
-                  )}
-                  <div><SubmitButton className="btn btn--sm" pending="Adding…">Add project</SubmitButton></div>
-                </ActionForm>
-              </details>
-            </div>
+            {me.isAdmin ? (
+              <div className="card__body" style={projects.length ? { borderTop: '1px solid var(--border)' } : undefined}>
+                <details className="disclosure" open={projects.length === 0}>
+                  <summary><span className="btn btn--ghost btn--sm">Add a project</span></summary>
+                  <NewProjectForm templates={templates} clientId={client.id} />
+                </details>
+              </div>
+            ) : projects.length === 0 && <Empty>No projects yet. An admin can add one.</Empty>}
           </div>
         </div>
 

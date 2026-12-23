@@ -110,22 +110,23 @@ export async function planProgress(clientId: number): Promise<Map<number, { done
 }
 
 export type PlanOption = {
-  project_id: number; project_name: string; client_id: number; client_name: string;
+  /** client_id and client_name are null for BeamX's own projects. */
+  project_id: number; project_name: string; client_id: number | null; client_name: string | null;
   milestones: { id: number; name: string; done: boolean }[];
 };
 
 /**
- * Active projects of active clients with their milestones, for the task form's "Project" picker. A project the task
- * already belongs to is kept even if it or its client has since been archived.
+ * Active projects of active clients (BeamX's own first) with their milestones, for the task form's "Project" picker.
+ * A project the task already belongs to is kept even if it or its client has since been archived.
  */
 export async function planOptions(keepProjectId: number | null = null): Promise<PlanOption[]> {
-  const rows = await db()<{ project_id: number; project_name: string; client_id: number; client_name: string; m_id: number | null; m_name: string | null; m_done: boolean | null }[]>`
+  const rows = await db()<{ project_id: number; project_name: string; client_id: number | null; client_name: string | null; m_id: number | null; m_name: string | null; m_done: boolean | null }[]>`
     select p.id as project_id, p.name as project_name, c.id as client_id, c.name as client_name,
            m.id as m_id, m.name as m_name, m.completed_at is not null as m_done
-    from projects p join clients c on c.id = p.client_id
+    from projects p left join clients c on c.id = p.client_id
     left join milestones m on m.project_id = p.id
-    where (p.status = 'active' and c.status <> 'archived') or p.id = ${keepProjectId}
-    order by lower(c.name), lower(p.name), p.id, m.position, m.id`;
+    where (p.status = 'active' and (c.id is null or c.status <> 'archived')) or p.id = ${keepProjectId}
+    order by (c.id is not null), lower(c.name), lower(p.name), p.id, m.position, m.id`;
   const out: PlanOption[] = [];
   for (const r of rows) {
     let p = out.at(-1);
@@ -138,7 +139,7 @@ export async function planOptions(keepProjectId: number | null = null): Promise<
   return out;
 }
 
-export type DueMilestone = { id: number; name: string; due_on: Date; project_id: number; project_name: string; client_name: string; tasks_total: number; tasks_done: number };
+export type DueMilestone = { id: number; name: string; due_on: Date; project_id: number; project_name: string; client_name: string | null; tasks_total: number; tasks_done: number };
 
 /** Open milestones due within `days` days, overdue ones included, on active projects of clients still on the books. */
 export async function milestonesDue(days = 14): Promise<DueMilestone[]> {
@@ -146,10 +147,10 @@ export async function milestonesDue(days = 14): Promise<DueMilestone[]> {
     select m.id, m.name, m.due_on, p.id as project_id, p.name as project_name, c.name as client_name,
       (select count(*)::int from tasks t where t.milestone_id = m.id) as tasks_total,
       (select count(*)::int from tasks t where t.milestone_id = m.id and t.status = 'done') as tasks_done
-    from milestones m join projects p on p.id = m.project_id join clients c on c.id = p.client_id
+    from milestones m join projects p on p.id = m.project_id left join clients c on c.id = p.client_id
     where m.completed_at is null and m.due_on is not null
       and m.due_on <= (now() at time zone 'Africa/Lagos')::date + ${days}::int
-      and p.status = 'active' and c.status <> 'archived'
+      and p.status = 'active' and (c.id is null or c.status <> 'archived')
     order by m.due_on, lower(c.name), m.position`;
 }
 
@@ -185,9 +186,10 @@ export async function clientPlans(clientId: number): Promise<ClientPlan[]> {
 
 /**
  * Reads a "Project" picker value: "p:<project id>" for a project alone, "m:<milestone id>" for one of its milestones,
- * "" for none. Returns the project, milestone and the project's client, null for none, or an error message.
+ * "" for none. Returns the project, milestone and the project's client (null for BeamX's own), null for none, or an
+ * error message.
  */
-export async function resolvePlan(value: string): Promise<{ projectId: number; milestoneId: number | null; clientId: number } | null | string> {
+export async function resolvePlan(value: string): Promise<{ projectId: number; milestoneId: number | null; clientId: number | null } | null | string> {
   const plan = value.match(/^([pm]):(\d+)$/);
   if (!plan) return null;
   let projectId = Number(plan[2]), milestoneId: number | null = null;
@@ -208,14 +210,14 @@ export async function resolvePlan(value: string): Promise<{ projectId: number; m
  */
 export async function markMilestone(m: Milestone, project: Project, done: boolean, actorId: number, notify = false) {
   if (!(await setMilestoneDone(m.id, done, actorId))) return null;
-  const forClient = done && m.show_to_client;
+  const forClient = done && m.show_to_client && project.client_id !== null; // BeamX's own projects have no client
   await logActivity({
     clientId: project.client_id, actorId, kind: done ? 'milestone_done' : 'milestone_reopened',
     summary: done ? `${project.name}: ${m.name} finished` : `${project.name}: ${m.name} reopened`,
     clientVisible: forClient,
   });
   let emailed: string[] | null = null;
-  if (forClient && notify) {
+  if (forClient && notify && project.client_id) {
     emailed = await clientEmails(project.client_id);
     const next = (await listMilestones(project.id)).find((x) => x.show_to_client && !x.completed_at);
     await sendMail({

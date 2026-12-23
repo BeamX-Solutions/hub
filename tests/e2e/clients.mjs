@@ -90,7 +90,7 @@ const draft = x.loc.replace(/\?.*/, '');
 check('a draft invoice for the second client', /^\/team\/invoices\/\d+$/.test(draft), x.loc);
 
 r = await staff.get(edit);
-check('the delete form lists what goes', r.html.includes('Delete client</button>') && r.html.includes('1 portal user') && !r.html.includes('project'));
+check('the delete form lists what goes', r.html.includes('Delete client</button>') && r.html.includes('1 portal user') && !/\d+ projects?\b/.test(r.html));
 x = await staff.submit(edit, r.html, 'Delete client</button>', { confirm: 'wrong name' });
 check('the wrong name is refused', msg(x.html).includes('Type the client'), msg(x.html));
 check('so the client is still there', (await staff.get(page)).status === 200);

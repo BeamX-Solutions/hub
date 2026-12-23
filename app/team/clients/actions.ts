@@ -107,19 +107,26 @@ const projectSchema = z.object({
   notes: v.optionalText(5000),
 });
 
+/**
+ * Adds a project: admins only. From a client's page it is that client's; from the Projects page the client is chosen,
+ * and none (an empty clientId) makes it one of BeamX's own. From the Projects page it opens the new project.
+ */
 export async function createProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const me = await requireStaff();
-  const client = await getClient(Number(form.get('clientId')));
-  if (!client) return fail('That client no longer exists.');
+  const me = await requireAdmin();
+  const clientId = intOrNull(form, 'clientId');
+  const client = clientId ? await getClient(clientId) : null;
+  if (clientId && !client) return fail('That client no longer exists.');
   const parsed = projectSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
   const start = v.dueOn.safeParse(form.get('startOn') ?? '');
   if (!start.success) return fail('Pick a valid start date.');
-  const id = await createProject(client.id, parsed.data);
+  const id = await createProject(client?.id ?? null, parsed.data);
   // Optionally start its plan from a template.
   const templateId = intOrNull(form, 'templateId');
   const added = templateId ? await applyTemplate(id, templateId, start.data, me.id) : null;
-  revalidatePath(`/team/clients/${client.id}`);
+  revalidatePath('/team/projects');
+  if (client) revalidatePath(`/team/clients/${client.id}`);
+  if (form.get('open') === '1') redirect(`/team/projects/${id}`);
   return success(`${parsed.data.name} added.${added ? ` ${describeAdded(added)}` : ''}`);
 }
 
@@ -134,8 +141,9 @@ export async function updateProjectAction(_prev: FormState, form: FormData): Pro
   if (changes.fields.length) {
     await logActivity({ clientId: project.client_id, actorId: me.id, kind: 'project_edited', summary: `Project ${project.name} changed: ${changes.fields.join(', ')}`, detail: changes.detail });
   }
-  revalidatePath(`/team/clients/${project.client_id}`);
+  if (project.client_id) revalidatePath(`/team/clients/${project.client_id}`);
   revalidatePath(`/team/projects/${project.id}`);
+  revalidatePath('/team/projects');
   return success('Project saved.');
 }
 

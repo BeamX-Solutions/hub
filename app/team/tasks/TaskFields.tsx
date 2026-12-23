@@ -74,7 +74,7 @@ export function TaskFields({ task, staff, clients, requests, plans, defaults = {
         <select id="plan" name="plan" defaultValue={plan}>
           <option value="">None</option>
           {plans.map((p) => (
-            <optgroup key={p.project_id} label={`${p.client_name} · ${p.project_name}`}>
+            <optgroup key={p.project_id} label={`${p.client_name ?? 'BeamX'} · ${p.project_name}`}>
               <option value={`p:${p.project_id}`}>{p.project_name} (no milestone)</option>
               {p.milestones.map((m) => <option key={m.id} value={`m:${m.id}`}>{p.project_name} → {m.name}{m.done ? ' (done)' : ''}</option>)}
             </optgroup>

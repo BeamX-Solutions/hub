@@ -30,9 +30,10 @@ async function milestoneFrom(form: FormData) {
   return m && project ? { m, project } : null;
 }
 
-const refresh = (projectId: number, clientId: number) => {
+const refresh = (projectId: number, clientId: number | null) => {
   revalidatePath(`/team/projects/${projectId}`);
-  revalidatePath(`/team/clients/${clientId}`);
+  revalidatePath('/team/projects');
+  if (clientId) revalidatePath(`/team/clients/${clientId}`);
 };
 
 export async function createMilestoneAction(_prev: FormState, form: FormData): Promise<FormState> {

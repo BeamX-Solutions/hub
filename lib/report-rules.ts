@@ -154,7 +154,7 @@ export function findDue(text: string, today = todayISO()): { due: string | null;
 type Named = { id: number; name: string };
 
 /** The client a heading or note names, by client name or one of its projects. "BeamX" and "internal" mean none. */
-function findClient(name: string | null, clients: Named[], projects: { client_id: number; name: string }[]): number | null {
+function findClient(name: string | null, clients: Named[], projects: { client_id: number | null; name: string }[]): number | null {
   if (!name) return null;
   const k = key(name);
   if (!k || /\b(beamx|internal|admin|general)\b/.test(k)) return null;
@@ -162,14 +162,14 @@ function findClient(name: string | null, clients: Named[], projects: { client_id
     const c = key(n);
     return c === k || (c.length >= 4 && ` ${k} `.includes(` ${c} `)) || (k.length >= 4 && ` ${c} `.includes(` ${k} `));
   };
-  return clients.find((c) => hit(c.name))?.id ?? projects.find((p) => hit(p.name))?.client_id ?? null;
+  return clients.find((c) => hit(c.name))?.id ?? projects.find((p) => p.client_id && hit(p.name))?.client_id ?? null;
 }
 
 /** A client named inside a line ("Fix the Acme Bakery login form"), by client or project name, for lines with no heading. */
-function mentioned(text: string, clients: Named[], projects: { client_id: number; name: string }[]): number | null {
+function mentioned(text: string, clients: Named[], projects: { client_id: number | null; name: string }[]): number | null {
   const k = ` ${key(text)} `;
   const inLine = (n: string) => { const c = key(n); return c.length >= 4 && k.includes(` ${c} `); };
-  return clients.find((c) => inLine(c.name))?.id ?? projects.find((p) => inLine(p.name))?.client_id ?? null;
+  return clients.find((c) => inLine(c.name))?.id ?? projects.find((p) => p.client_id && inLine(p.name))?.client_id ?? null;
 }
 
 /** Same work: equal titles, or one contains the other and the shorter is at least three words. */
@@ -183,7 +183,7 @@ export function sameWork(a: string, b: string): boolean {
 
 type OpenTask = { id: number; title: string; client_id: number | null; assignee_ids: number[]; milestone_id?: number | null };
 type Decided = { kind: string; title: string; reason: string | null; task_id: number | null; milestone_id?: number | null };
-type PlanProject = { id: number; client_id: number; name: string };
+type PlanProject = { id: number; client_id: number | null; name: string }; // client_id null: one of BeamX's own
 /** An unfinished milestone: its open tasks, and how many of all its tasks each person has. */
 type OpenMilestone = { id: number; project_id: number; name: string; position: number; tasks_total: number; open_task_ids: number[]; people: { user_id: number; n: number }[] };
 type Person = { id: number; name: string };
@@ -204,7 +204,7 @@ function namedPerson(raw: string, people: Person[]): Person | null {
 export function rulesFor(
   report: Pick<WeeklyReport, 'user_id' | 'body'>,
   data: {
-    tasks: OpenTask[]; clients: Named[]; projects: { client_id: number; name: string }[]; decided: Decided[];
+    tasks: OpenTask[]; clients: Named[]; projects: { client_id: number | null; name: string }[]; decided: Decided[];
     plans?: { projects: PlanProject[]; milestones: OpenMilestone[]; people: Person[] };
     workload?: Load[]; // the team's next 7 days (lib/workload.ts)
   },
@@ -357,8 +357,8 @@ export async function suggestByRules(report: WeeklyReport): Promise<NewSuggestio
       coalesce((select array_agg(user_id) from task_assignees ta where ta.task_id = tasks.id), '{}') as assignee_ids
       from tasks where status <> 'done' order by id`,
     sql<Named[]>`select id, name from clients where status <> 'archived' order by lower(name)`,
-    sql<PlanProject[]>`select p.id, p.client_id, p.name from projects p join clients c on c.id = p.client_id
-      where p.status = 'active' and c.status <> 'archived'`,
+    sql<PlanProject[]>`select p.id, p.client_id, p.name from projects p left join clients c on c.id = p.client_id
+      where p.status = 'active' and (c.id is null or c.status <> 'archived')`,
     // For finished tasks, which milestone they were in (to see when a milestone's work is all done).
     sql<Decided[]>`select s.kind, s.title, s.reason, s.task_id, coalesce(s.milestone_id, t.milestone_id) as milestone_id
       from report_suggestions s left join tasks t on t.id = s.task_id where s.report_id = ${report.id} and s.status <> 'pending'`,

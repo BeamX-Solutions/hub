@@ -30,7 +30,7 @@ function PlanSelect({ plans, value, id }: { plans: PlanOption[]; value: string; 
     <select name="plan" defaultValue={value} aria-label="Project" id={id}>
       <option value="">No project</option>
       {plans.map((p) => (
-        <optgroup key={p.project_id} label={`${p.client_name} · ${p.project_name}`}>
+        <optgroup key={p.project_id} label={`${p.client_name ?? 'BeamX'} · ${p.project_name}`}>
           <option value={`p:${p.project_id}`}>{p.project_name} (no milestone)</option>
           {p.milestones.map((m) => <option key={m.id} value={`m:${m.id}`}>{p.project_name} → {m.name}{m.done ? ' (done)' : ''}</option>)}
         </optgroup>

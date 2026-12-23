@@ -5,7 +5,7 @@ import { saveMonitor } from './actions';
 export function MonitorForm({ monitor, clients, projects, defaultClientId }: {
   monitor?: Monitor;
   clients: { id: number; name: string }[];
-  projects: { id: number; client_id: number; name: string }[];
+  projects: { id: number; client_id: number | null; name: string }[];
   defaultClientId?: number | null;
 }) {
   const m = monitor;
@@ -24,6 +24,9 @@ export function MonitorForm({ monitor, clients, projects, defaultClientId }: {
           <label htmlFor="projectId">Project</label>
           <select id="projectId" name="projectId" defaultValue={m?.project_id ?? ''}>
             <option value="">No specific project</option>
+            {projects.some((p) => p.client_id === null) && (
+              <optgroup label="BeamX (our own)">{projects.filter((p) => p.client_id === null).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>
+            )}
             {clients.map((c) => {
               const own = projects.filter((p) => p.client_id === c.id);
               return own.length ? <optgroup key={c.id} label={c.name}>{own.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup> : null;

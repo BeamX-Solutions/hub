@@ -24,8 +24,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   const [tasks, staff, clients, plans] = await Promise.all([listTasks(filter), listStaff(), clientOptions(), planOptions()]);
   const query = new URLSearchParams({ ...(who !== 'all' && { who }), ...(client !== 'all' && { client }), ...(project !== 'all' && { project }) }).toString();
-  // Only the chosen client's projects when a client is chosen.
-  const projects = plans.filter((p) => !/^\d+$/.test(client) || p.client_id === Number(client));
+  // Only the chosen client's projects when a client is chosen; BeamX's own for "Internal only".
+  const projects = plans.filter((p) => client === 'internal' ? p.client_id === null : !/^\d+$/.test(client) || p.client_id === Number(client));
 
   return (
     <>
@@ -52,7 +52,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           <label htmlFor="project" className="small muted">in</label>
           <AutoSubmitSelect id="project" name="project" defaultValue={project}>
             <option value="all">Any project</option>
-            {projects.map((p) => <option key={p.project_id} value={p.project_id}>{client === 'all' ? `${p.client_name} · ` : ''}{p.project_name}</option>)}
+            {projects.map((p) => <option key={p.project_id} value={p.project_id}>{client === 'all' ? `${p.client_name ?? 'BeamX'} · ` : ''}{p.project_name}</option>)}
           </AutoSubmitSelect>
         </>}
         <noscript><button className="btn btn--ghost btn--sm">Apply</button></noscript>

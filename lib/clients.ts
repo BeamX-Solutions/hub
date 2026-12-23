@@ -19,7 +19,7 @@ export type ClientSummary = Client & { open_requests: number; open_tasks: number
 
 export type Project = {
   id: number;
-  client_id: number;
+  client_id: number | null; // null: one of BeamX's own projects
   name: string;
   url: string | null;
   hosting: string | null;
@@ -117,7 +117,32 @@ export async function getProject(id: number): Promise<Project | null> {
 
 type ProjectFields = Pick<Project, 'name' | 'url' | 'hosting' | 'repo_url' | 'notes'>;
 
-export async function createProject(clientId: number, p: ProjectFields): Promise<number> {
+/** Every project, for the Projects page: BeamX's own first, then by client; with plan progress and open tasks. */
+export type ProjectSummary = Project & {
+  client_name: string | null;
+  client_archived: boolean;
+  milestones_total: number;
+  milestones_done: number;
+  open_tasks: number;
+  next_milestone: string | null;
+  next_due_on: Date | null;
+};
+
+export async function listAllProjects(): Promise<ProjectSummary[]> {
+  return db()<ProjectSummary[]>`
+    select p.*, c.name as client_name, coalesce(c.status = 'archived', false) as client_archived,
+      (select count(*)::int from milestones m where m.project_id = p.id) as milestones_total,
+      (select count(*)::int from milestones m where m.project_id = p.id and m.completed_at is not null) as milestones_done,
+      (select count(*)::int from tasks t where t.project_id = p.id and t.status <> 'done') as open_tasks,
+      n.name as next_milestone, n.due_on as next_due_on
+    from projects p
+    left join clients c on c.id = p.client_id
+    left join lateral (select m.name, m.due_on from milestones m where m.project_id = p.id and m.completed_at is null
+                       order by m.position, m.id limit 1) n on true
+    order by (p.status = 'archived'), (p.client_id is not null), lower(c.name), lower(p.name)`;
+}
+
+export async function createProject(clientId: number | null, p: ProjectFields): Promise<number> {
   const [row] = await db()`insert into projects (client_id, name, url, hosting, repo_url, notes)
              values (${clientId}, ${p.name}, ${p.url}, ${p.hosting}, ${p.repo_url}, ${p.notes}) returning id`;
   return row.id as number;
