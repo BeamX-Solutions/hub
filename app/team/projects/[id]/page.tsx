@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ActionForm, ConfirmButton, QuickForm, SubmitButton } from '@/components/forms';
 import { Avatar, DueDate, Empty, PageHead, TaskStatusBadge } from '@/components/ui';
 import { staffPage } from '@/lib/auth';
-import { getClient, getProject } from '@/lib/clients';
+import { clientOptions, getClient, getProject } from '@/lib/clients';
 import { dayISO, fmtDayYear, todayISO } from '@/lib/format';
 import { listMilestones, milestoneState, milestoneStateLabel, readyToClose, type Milestone, type MilestoneState } from '@/lib/milestones';
 import { listTemplates } from '@/lib/plan-templates';
@@ -66,13 +66,16 @@ function TaskRows({ tasks }: { tasks: Task[] }) {
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
-  await staffPage();
+  const me = await staffPage();
   const id = Number((await params).id);
   const project = Number.isInteger(id) ? await getProject(id) : null;
   if (!project) notFound();
-  const [client, milestones, tasks, templates] = await Promise.all([
+  const [client, milestones, tasks, templates, clients] = await Promise.all([
     project.client_id ? getClient(project.client_id) : null, listMilestones(id), tasksForProject(id), listTemplates(),
+    me.isAdmin ? clientOptions() : [],
   ]);
+  // The picker keeps the current client even if it has since been archived.
+  const owners = client && !clients.some((c) => c.id === client.id) ? [...clients, { id: client.id, name: client.name }] : clients;
   if (project.client_id && !client) notFound();
 
   const loose = tasks.filter((t) => !t.milestone_id);
@@ -247,11 +250,20 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <div className="card__body">
               {project.notes
                 ? <><p className="small pre">{project.notes}</p><p className="hint" style={{ marginTop: 8 }}>Notes are for the team only.</p></>
-                : <p className="small muted">No notes. Add how it&apos;s hosted and deployed.</p>}
+                : <p className="small muted">No notes.{me.isAdmin && <> Add how it&apos;s hosted and deployed.</>}</p>}
+              {me.isAdmin && (
               <details className="disclosure" style={{ marginTop: 12 }}>
                 <summary><span className="btn btn--ghost btn--sm">Edit details</span></summary>
                 <ActionForm action={updateProjectAction} reset={false}>
                   <input type="hidden" name="id" value={project.id} />
+                  <div className="field">
+                    <label htmlFor={`owner-${project.id}`}>Who is it for?</label>
+                    <select id={`owner-${project.id}`} name="clientId" defaultValue={project.client_id ?? ''}>
+                      <option value="">BeamX (our own)</option>
+                      {owners.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                    <span className="hint">Moving it takes its tasks along. Requests, logins and other items of the old client stay with that client.</span>
+                  </div>
                   <ProjectFields p={project} />
                   <div className="row">
                     <select name="status" defaultValue={project.status} className="select-sm" aria-label="Project status">
@@ -262,6 +274,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                   </div>
                 </ActionForm>
               </details>
+              )}
             </div>
           </div>
         </div>

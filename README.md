@@ -33,13 +33,25 @@ npm run create-admin -- you@beamxsolutions.com "Your Name"   # prints a link to 
 npm run dev                       # terminal 2: http://localhost:3000
 ```
 
-For local development, set `DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres` and `DB_MAX_CONNECTIONS=1` in `.env.local`. The local database lives in `.local-db/` and can be deleted at any time to start fresh. Without `RESEND_API_KEY`, emails are not sent; their links are printed in the dev server log instead.
+Local settings go in `.env.development.local` (git ignores it):
+
+```
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5433/postgres
+DB_MAX_CONNECTIONS=1
+SITE_URL=http://localhost:3000
+RESEND_API_KEY=
+SUPABASE_URL=
+INBOUND_EMAIL_DOMAIN=
+RESEND_WEBHOOK_SECRET=
+```
+
+`npm run dev` reads it ahead of `.env.local`, and so do the scripts (`db:setup`, `create-admin`, `reset-2fa`, `seed-wiki`). So even if `.env.local` holds the live values, local work uses the local database with emails, file storage and email replies off. The scripts print which database they use; add `--live` to skip the local file and use `.env.local` (`npm run db:setup -- --live`). The local database lives in `.local-db/` and can be deleted at any time to start fresh. With emails off, their links are printed in the dev server log instead. The local database mixes up connections open at the same time, so stop `npm run dev` before running a script against it.
 
 ## Deploying (Vercel + Supabase)
 
 1. Create a new Supabase project in a region near your users (e.g. `eu-west`). Click **Connect** and copy the **Session pooler** connection string (port **5432**). Don't use the Transaction pooler (port 6543): it stalls when Hub sends several queries at once, and pages hang.
 2. In Supabase, **turn off the Data API** (Project Settings → Data API). Hub connects to Postgres directly and doesn't use it. If it stays on, Supabase's public anon key can read any table that doesn't have row-level security.
-3. Apply the schema and create the first admin from your machine. Put the production values in front of each command instead of editing `.env.local`. Values given this way override the file, so your local setup keeps pointing at the local database:
+3. Apply the schema and create the first admin from your machine. Put the production values in front of each command, or keep them in `.env.local` and add `--live` (`npm run db:setup -- --live`). Values given in front of a command override both files. Check the `Database:` line each script prints before trusting it ran on production:
 
    ```bash
    DATABASE_URL='postgres://…:5432/postgres' npm run db:setup

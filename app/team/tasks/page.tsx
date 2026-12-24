@@ -11,10 +11,12 @@ import { moveTask, takeTask } from './actions';
 
 export const metadata = { title: 'Tasks' };
 
-export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; client?: string; project?: string }> }) {
+export default async function TasksPage({ searchParams }: { searchParams: Promise<{ who?: string; client?: string; project?: string; done?: string }> }) {
   const me = await staffPage();
-  const { who = 'all', client = 'all', project = 'all' } = await searchParams;
-  const filter: TaskFilter = {};
+  const { who = 'all', client = 'all', project = 'all', done } = await searchParams;
+  // Finished tasks: the last 14 days, or 90 with "Show older" under the Done column.
+  const doneDays = done === '90' ? 90 : 14;
+  const filter: TaskFilter = { doneDays };
   if (who === 'mine') filter.assigneeId = me.id;
   else if (who === 'none') filter.assigneeId = 'none';
   else if (/^\d+$/.test(who)) filter.assigneeId = Number(who);
@@ -23,13 +25,18 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   if (/^\d+$/.test(project)) filter.projectId = Number(project);
 
   const [tasks, staff, clients, plans] = await Promise.all([listTasks(filter), listStaff(), clientOptions(), planOptions()]);
-  const query = new URLSearchParams({ ...(who !== 'all' && { who }), ...(client !== 'all' && { client }), ...(project !== 'all' && { project }) }).toString();
+  const filters = { ...(who !== 'all' && { who }), ...(client !== 'all' && { client }), ...(project !== 'all' && { project }) };
+  const query = new URLSearchParams(filters).toString();
+  const doneHref = (days: number) => {
+    const q = new URLSearchParams({ ...filters, ...(days !== 14 && { done: String(days) }) }).toString();
+    return `/team/tasks${q ? `?${q}` : ''}`;
+  };
   // Only the chosen client's projects when a client is chosen; BeamX's own for "Internal only".
   const projects = plans.filter((p) => client === 'internal' ? p.client_id === null : !/^\d+$/.test(client) || p.client_id === Number(client));
 
   return (
     <>
-      <PageHead title="Tasks" sub="Client work, internal jobs and the backlog. Finished tasks stay visible here for 14 days.">
+      <PageHead title="Tasks" sub="Client work, internal jobs and the backlog. Finished tasks show for 14 days; “Show older” under Done goes back 90.">
         <Link href="/team/tasks/recurring" className="btn btn--ghost">Recurring</Link>
         <Link href={`/team/tasks/new${/^\d+$/.test(project) ? `?project=${project}` : client !== 'all' && client !== 'internal' ? `?client=${client}` : ''}`} className="btn">New task</Link>
       </PageHead>
@@ -55,6 +62,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             {projects.map((p) => <option key={p.project_id} value={p.project_id}>{client === 'all' ? `${p.client_name ?? 'BeamX'} · ` : ''}{p.project_name}</option>)}
           </AutoSubmitSelect>
         </>}
+        {doneDays !== 14 && <input type="hidden" name="done" value={doneDays} />}
         <noscript><button className="btn btn--ghost btn--sm">Apply</button></noscript>
         {query && <Link href="/team/tasks" className="small">Clear</Link>}
       </form>
@@ -66,6 +74,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             <section key={status} className="column" aria-label={taskStatusLabel[status]}>
               <div className="column__head">{taskStatusLabel[status]} <span>{col.length}</span></div>
               {col.length === 0 && <div className="column__empty">No tasks</div>}
+              {status === 'done' && (
+                <div className="column__more small muted">
+                  Finished in the last {doneDays} days ·{' '}
+                  {doneDays === 14 ? <Link href={doneHref(90)}>Show older</Link> : <Link href={doneHref(14)}>Show the last 14 days</Link>}
+                </div>
+              )}
               {col.map((t) => (
                 <article key={t.id} className="task-card">
                   <div>

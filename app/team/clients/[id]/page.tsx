@@ -113,7 +113,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                       {progress.has(p.id) && <span>Plan: {progress.get(p.id)!.done} of {progress.get(p.id)!.total} milestones done</span>}
                     </div>
                     {p.notes && <p className="small muted pre" style={{ marginTop: 4 }}>{p.notes}</p>}
-                    <details className="disclosure" style={{ marginTop: 4 }}>
+                    {me.isAdmin && <details className="disclosure" style={{ marginTop: 4 }}>
                       <summary className="small"><span className="btn btn--link">Edit</span></summary>
                       <ActionForm action={updateProjectAction} reset={false}>
                         <input type="hidden" name="id" value={p.id} />
@@ -126,7 +126,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                           <SubmitButton className="btn btn--sm">Save project</SubmitButton>
                         </div>
                       </ActionForm>
-                    </details>
+                    </details>}
                   </li>
                 ))}
               </ul>

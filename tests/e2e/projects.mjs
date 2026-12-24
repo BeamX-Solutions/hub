@@ -125,5 +125,41 @@ t.check('search finds it, as BeamX\'s own', r.html.includes(`href="/team/project
 r = await admin.get(page);
 t.check('a project page links back to Projects', r.html.includes('Back to Projects'));
 
+// ---- only admins edit a project's details; staff still work its plan
+const orderingPage = `/team/projects/${ordering.id}`;
+r = await staff.get(orderingPage);
+t.check('staff see no Edit details on a project', r.status === 200 && !r.html.includes('Save project'));
+t.check('staff still get the plan forms', r.html.includes('name="projectId"'));
+await staff.submit(orderingPage, r.html, 'name="projectId"', { name: `Staff milestone ${tag}`, description: '', dueOn: '' });
+t.check('staff can add a milestone', (await sql`select 1 from milestones where project_id = ${ordering.id} and name = ${`Staff milestone ${tag}`}`).length === 1);
+r = await staff.get(`/team/clients/${acme.id}`);
+t.check("staff see no project Edit on the client's page", !r.html.includes('Save project'));
+const adminOrdering = (await admin.get(orderingPage)).html;
+t.check('admins see "Who is it for?" when editing', adminOrdering.includes('Who is it for?') && adminOrdering.includes('name="clientId"'));
+await staff.submit(orderingPage, adminOrdering, 'Save project', { ...fields, name: `Hacked ${tag}`, status: 'archived' });
+t.check("staff posting an admin's edit form change nothing", (await sql`select name, status from projects where id = ${ordering.id}`)[0]?.name === `Ordering ${tag}`);
+
+// ---- moving a project to another client, then to BeamX's own
+const [zed] = await sql`select id from clients where name = 'Zed Logistics'`;
+const [plainTask] = await sql`insert into tasks (title, client_id, project_id) values (${`Plain ${tag}`}, ${acme.id}, ${ordering.id}) returning id`;
+const [req] = await sql`insert into requests (client_id, project_id, title) values (${acme.id}, ${ordering.id}, ${`Acme ask ${tag}`}) returning id`;
+const [reqTask] = await sql`insert into tasks (title, client_id, project_id, request_id) values (${`For request ${tag}`}, ${acme.id}, ${ordering.id}, ${req.id}) returning id`;
+const [ren] = await sql`insert into renewals (client_id, project_id, name, expires_on) values (${acme.id}, ${ordering.id}, ${`acme-${tag}.ng`}, '2030-01-01') returning id`;
+x = await admin.submit(orderingPage, adminOrdering, 'Save project', { ...fields, name: `Ordering ${tag}`, status: 'active', clientId: String(zed.id) });
+t.check('the save says where it went and what came along', /now belongs to Zed Logistics, with 1 task/.test(msg(x.html)) && /3 linked items/.test(msg(x.html)), msg(x.html));
+t.check('the project is Zed\'s now', (await sql`select client_id from projects where id = ${ordering.id}`)[0]?.client_id === zed.id);
+const taskRow = async (id) => (await sql`select client_id, project_id from tasks where id = ${id}`)[0];
+t.check('its tasks follow it', (await taskRow(plainTask.id))?.client_id === zed.id);
+const rt = await taskRow(reqTask.id);
+t.check("a task for Acme's request stays with Acme and leaves the project", rt?.client_id === acme.id && rt?.project_id === null, JSON.stringify(rt));
+const [rq] = await sql`select client_id, project_id from requests where id = ${req.id}`;
+t.check("Acme's request keeps Acme and leaves the project", rq.client_id === acme.id && rq.project_id === null);
+const [rn] = await sql`select client_id, project_id from renewals where id = ${ren.id}`;
+t.check("Acme's renewal keeps Acme and leaves the project", rn.client_id === acme.id && rn.project_id === null);
+const moves = await sql`select client_id from activity where summary = ${`Project Ordering ${tag} moved from Acme Bakery to Zed Logistics`}`;
+t.check("the move is in both clients' activity", moves.length === 2 && moves.some((a) => a.client_id === acme.id) && moves.some((a) => a.client_id === zed.id));
+x = await admin.submit(orderingPage, (await admin.get(orderingPage)).html, 'Save project', { ...fields, name: `Ordering ${tag}`, status: 'active', clientId: '' });
+t.check("it can become BeamX's own", (await sql`select client_id from projects where id = ${ordering.id}`)[0]?.client_id === null && (await taskRow(plainTask.id))?.client_id === null, msg(x.html));
+
 await sql.end();
 t.done();

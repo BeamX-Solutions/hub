@@ -442,6 +442,8 @@ h2 { font-size: 17px; font-weight: 700; }
 .stat__value { font-size: 30px; font-weight: 700; margin-top: 6px; color: var(--text); }
 .stat--blue .stat__value { color: var(--accent); }
 .stat--red .stat__value { color: var(--danger); }
+.section-title { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 12px; }
+.section-title .small { font-weight: 500; }
 
 /* Tabs: underlined, with counts */
 .tabs { gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
@@ -635,6 +637,7 @@ input[type='text'], input[type='email'], input[type='password'], input[type='url
 
 /* Task board: five columns share the width; sideways scrolling only on narrower screens. */
 .board { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: visible; }
+.column__more { padding: 0 2px 10px; }
 .column__empty { border: 1.5px dashed var(--border); border-radius: 10px; padding: 22px 10px; text-align: center; color: var(--faint); font-size: 13px; }
 @media (max-width: 1180px) { .board { grid-template-columns: repeat(5, minmax(210px, 1fr)); overflow-x: auto; } }
 

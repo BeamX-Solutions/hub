@@ -2,6 +2,7 @@ node_modules
 .next
 .env
 .env.local
+.env*.local
 .local-db
 *.tsbuildinfo
 next-env.d.ts

@@ -5,9 +5,11 @@ import { DueDate, Empty, PageHead, PriorityBadge, WaitingBadge } from '@/compone
 import { recentActivity } from '@/lib/activity';
 import { staffPage } from '@/lib/auth';
 import { dayISO, timeAgo, todayISO } from '@/lib/format';
+import { fmtAmounts, monthKpis } from '@/lib/kpis';
 import { taskStatusLabel } from '@/lib/labels';
 import { milestonesDue } from '@/lib/milestones';
 import { kindLabel, listRenewals } from '@/lib/renewals';
+import { thisMonth } from '@/lib/reports';
 import { listRequestsForTeam, listWaitingRequests, requestCounts } from '@/lib/requests';
 import { replyWithinHours } from '@/lib/settings';
 import { listTasks } from '@/lib/tasks';
@@ -17,7 +19,7 @@ export const metadata = { title: 'Dashboard' };
 
 export default async function TeamDashboard() {
   const me = await staffPage();
-  const [mine, all, newRequests, counts, activity, renewals, down, waiting, limit, dueMilestones] = await Promise.all([
+  const [mine, all, newRequests, counts, activity, renewals, down, waiting, limit, dueMilestones, kpis] = await Promise.all([
     listTasks({ assigneeId: me.id, doneDays: 0 }),
     listTasks({ doneDays: 0 }),
     listRequestsForTeam({ statuses: ['new'] }),
@@ -25,7 +27,7 @@ export default async function TeamDashboard() {
     recentActivity(25),
     listRenewals({ withinDays: 30 }),
     db()<{ id: number; name: string }[]>`select id, name from monitors where status = 'down' and paused_at is null order by lower(name)`,
-    listWaitingRequests(), replyWithinHours(), milestonesDue(14),
+    listWaitingRequests(), replyWithinHours(), milestonesDue(14), monthKpis(thisMonth()),
   ]);
   const lateReplies = waiting.filter((r) => Date.now() - new Date(r.waiting_since!).getTime() >= limit * 3_600_000);
   const today = todayISO();
@@ -126,6 +128,21 @@ export default async function TeamDashboard() {
         </div>
 
         <div className="stack">
+          {/* The KPI page is a monthly look, so it's reached from here rather than the sidebar. */}
+          <div className="card">
+            <div className="card__head"><h2>This month&apos;s KPIs</h2><Link href="/team/kpis" className="small">All KPIs</Link></div>
+            <ul className="list">
+              <li className="row row--between"><span className="muted">Collected so far</span><strong>{fmtAmounts(kpis.collected)}</strong></li>
+              <li className="row row--between">
+                <span className="muted">New clients</span>
+                <strong>{kpis.newClients}{kpis.newFromLens > 0 && <span className="small faint"> ({kpis.newFromLens} from Lens)</span>}</strong>
+              </li>
+              <li className="row row--between">
+                <span className="muted">Answered within {kpis.replyTargetHours} h</span>
+                <strong>{kpis.targetDue ? `${kpis.withinTarget} of ${kpis.targetDue}` : '—'}</strong>
+              </li>
+            </ul>
+          </div>
           {overdue.length > 0 && (
             <div className="card">
               <div className="card__head"><h2>Overdue</h2></div>

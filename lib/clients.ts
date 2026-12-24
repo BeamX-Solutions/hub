@@ -148,6 +148,32 @@ export async function createProject(clientId: number | null, p: ProjectFields): 
   return row.id as number;
 }
 
+/**
+ * Moves a project to another client, or to BeamX's own (null). Its tasks follow it, except tasks for a request, which
+ * stay with the request's client and leave the project. Requests, Vault logins, renewals, sites and time entries of the
+ * old client keep their client and lose the project link. Pending report suggestions on it take the new client.
+ * Returns how many tasks moved and how many other things were unlinked.
+ */
+export async function moveProject(id: number, clientId: number | null): Promise<{ tasks: number; unlinked: number }> {
+  return db().begin(async (sql) => {
+    await sql`update projects set client_id = ${clientId} where id = ${id}`;
+    const left = await sql`update tasks t set project_id = null, milestone_id = null, updated_at = now()
+      from requests r where t.project_id = ${id} and r.id = t.request_id and r.client_id is distinct from ${clientId}
+      returning t.id`;
+    const moved = await sql`update tasks set client_id = ${clientId}, updated_at = now()
+      where project_id = ${id} and client_id is distinct from ${clientId} returning id`;
+    let unlinked = left.length;
+    unlinked += (await sql`update requests set project_id = null where project_id = ${id} and client_id is distinct from ${clientId} returning id`).length;
+    unlinked += (await sql`update credentials set project_id = null where project_id = ${id} and client_id is distinct from ${clientId} returning id`).length;
+    unlinked += (await sql`update renewals set project_id = null where project_id = ${id} and client_id is distinct from ${clientId} returning id`).length;
+    unlinked += (await sql`update monitors set project_id = null where project_id = ${id} and client_id is distinct from ${clientId} returning id`).length;
+    unlinked += (await sql`update time_entries set project_id = null where project_id = ${id} and client_id is distinct from ${clientId} returning id`).length;
+    await sql`update time_timers set project_id = null where project_id = ${id} and client_id is distinct from ${clientId}`;
+    await sql`update report_suggestions set client_id = ${clientId} where project_id = ${id} and status = 'pending'`;
+    return { tasks: moved.length, unlinked };
+  });
+}
+
 export async function updateProject(id: number, p: ProjectFields & { status: Project['status'] }) {
   await db()`update projects set name = ${p.name}, url = ${p.url}, hosting = ${p.hosting}, repo_url = ${p.repo_url},
                notes = ${p.notes}, status = ${p.status} where id = ${id}`;

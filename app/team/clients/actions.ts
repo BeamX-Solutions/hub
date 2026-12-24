@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { describeChanges, logActivity } from '@/lib/activity';
 import { endPreview, requireAdmin, requireStaff, startPreview } from '@/lib/auth';
-import { createClient, createProject, deleteClient, getClient, getProject, updateClient, updateProject } from '@/lib/clients';
+import { createClient, createProject, deleteClient, getClient, getProject, moveProject, updateClient, updateProject } from '@/lib/clients';
 import { fail, intOrNull, success, type FormState } from '@/lib/forms';
 import { readLogo, removeLogo, setLogo } from '@/lib/logos';
 import { applyTemplate, describeAdded } from '@/lib/plan-templates';
@@ -130,21 +130,43 @@ export async function createProjectAction(_prev: FormState, form: FormData): Pro
   return success(`${parsed.data.name} added.${added ? ` ${describeAdded(added)}` : ''}`);
 }
 
+/**
+ * Saves a project's details: admins only. From the project page it can also move the project to another client or to
+ * BeamX's own (clientId sent, empty for BeamX); the client page's form doesn't send one, so the client stays.
+ */
 export async function updateProjectAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const me = await requireStaff();
+  const me = await requireAdmin();
   const project = await getProject(Number(form.get('id')));
   if (!project) return fail('That project no longer exists.');
   const parsed = projectSchema.extend({ status: z.enum(['active', 'archived']) }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return fail(firstError(parsed.error));
+  const newClientId = form.has('clientId') ? intOrNull(form, 'clientId') : project.client_id;
+  const newClient = newClientId ? await getClient(newClientId) : null;
+  if (newClientId && !newClient) return fail('That client no longer exists.');
+
   await updateProject(project.id, parsed.data);
   const changes = describeChanges(project, parsed.data, PROJECT_FIELDS, ['notes']);
   if (changes.fields.length) {
     await logActivity({ clientId: project.client_id, actorId: me.id, kind: 'project_edited', summary: `Project ${project.name} changed: ${changes.fields.join(', ')}`, detail: changes.detail });
   }
-  if (project.client_id) revalidatePath(`/team/clients/${project.client_id}`);
+  let moved = '';
+  if (newClientId !== project.client_id) {
+    const oldName = project.client_id ? (await getClient(project.client_id))?.name ?? 'a former client' : "BeamX's own";
+    const newName = newClient?.name ?? "BeamX's own";
+    const out = await moveProject(project.id, newClientId);
+    const summary = `Project ${parsed.data.name} moved from ${oldName} to ${newName}`;
+    for (const clientId of new Set([project.client_id, newClientId])) {
+      await logActivity({ clientId, actorId: me.id, kind: 'project_edited', summary });
+    }
+    moved = ` It now belongs to ${newName}${out.tasks ? `, with ${out.tasks} task${out.tasks === 1 ? '' : 's'}` : ''}.`
+      + (out.unlinked ? ` ${out.unlinked} linked item${out.unlinked === 1 ? '' : 's'} (such as requests or Vault logins) stayed with ${oldName} and left the project.` : '');
+    revalidatePath('/team/tasks');
+    revalidatePath('/portal/projects');
+  }
+  for (const clientId of new Set([project.client_id, newClientId])) if (clientId) revalidatePath(`/team/clients/${clientId}`);
   revalidatePath(`/team/projects/${project.id}`);
   revalidatePath('/team/projects');
-  return success('Project saved.');
+  return success(`Project saved.${moved}`);
 }
 
 /** Records work that did not come through a task (e.g. "Renewed SSL", "Monthly backup checked"). */
